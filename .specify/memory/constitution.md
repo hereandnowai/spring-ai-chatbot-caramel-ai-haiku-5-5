@@ -1,55 +1,54 @@
 <!--
 SYNC IMPACT REPORT (temporary scratch for human review; remove before committing)
 
-Version change: 1.0.0 → 2.0.0
-Bump rationale: MAJOR. Principle I redefines MVP scope: user authentication and accounts move
-from "MUST NOT be built" to in scope, reversing the prior exclusion. Principle V changes the
-chat API contract in a backward-incompatible way: POST /api/chat and
-DELETE /api/chat/{conversationId} now return 401 to unauthenticated callers, and chat memory is
-keyed by user as well as conversationId.
-Alternative: MINOR, if maintainers treat this as additive scope expansion. Confirm before merge.
+Version change: 2.0.0 → 2.1.0
+Bump rationale: MINOR. Adds new guidance on model "thinking" (reasoning) output: a separate
+`thinking` SSE event, a separate UI bubble, memory exclusion, and a config switch. Principles III,
+IV, and V are materially expanded. No principle or governance rule is removed or redefined, and
+the existing API contract (`token` answer stream, 401/404 rules) is unchanged for clients that do
+not use thinking. The existing SSE contract rule in Principle V governs the new event type.
 
 Principle changes:
-  - I. Scope Discipline → modified (redefined). Auth moved from excluded to
-    in scope (002-prd-user-auth.md section 5). Out-of-scope list extended with the 002 non-goals.
-  - II. Secrets Stay in the Backend → modified. Generalized from the API key to all secrets
-    (session signing key, SMTP credentials). Passwords, session IDs, and reset tokens added to
-    the no-leak rule.
-  - III. Grounded Support Persona → unchanged.
-  - IV. Resilient, Streamed Provider Calls → modified. Added: authentication does not depend on
-    provider availability; expired sessions keep the unsent draft.
-  - V. Layered, Configuration-Driven Design → modified. Memory keyed by user and conversationId;
-    contract requires authentication; auth is a separate layer; process-local rule scoped to
-    chat memory and ownership bindings.
-  - VI. Authenticated Access and Account Security → added.
+  - I. Scope Discipline → unchanged.
+  - II. Secrets Stay in the Backend → unchanged.
+  - III. Grounded Support Persona → modified. Added: thinking is shown to customers, so the same
+    guardrails apply to it; the system prompt MUST NOT contain anything unsafe to show.
+  - IV. Resilient, Streamed Provider Calls → modified. Added rules for thinking: separate `thinking`
+    SSE event (never mixed into `token`), separate collapsible UI bubble with accessible toggle and
+    no screen-reader announcement while streaming, no writes to or resends from chat memory,
+    `support.reply.thinking.enabled` config switch (default true, off = prior behavior), and the
+    ~2 second first-visible-output target covers thinking or answer.
+  - V. Layered, Configuration-Driven Design → modified. The SSE contract now includes the
+    `thinking` event alongside `token`. Contract changes still require updating the PRD first.
+  - VI. Authenticated Access and Account Security → unchanged.
 
 Section changes:
-  - Technology and Configuration Constraints → modified. Durable store for accounts; process-local
-    rule now names its one exception (accounts).
-  - Development Workflow and Quality Gates → modified. Rate-limit gate covers auth endpoints;
-    open-registration abuse mitigation gate added.
-  - Governance → modified. Source-of-truth references corrected to 001-prd.md and
-    002-prd-user-auth.md.
+  - Technology and Configuration Constraints → unchanged.
+  - Development Workflow and Quality Gates → unchanged.
+  - Governance → unchanged.
 
-Renamed principles: none. Removed sections: none.
-Reference correction (PATCH-level): "prd.md" changed to "001-prd.md", the file that exists on disk.
+Renamed principles: none. Removed sections: none. Added sections: none.
 
-Follow-up required (outside this command's write scope; the constitution now conflicts with these):
-  - CLAUDE.md line 61 still lists "user auth or accounts" as out of scope. Governance says
-    CLAUDE.md MUST NOT contradict this constitution, so it must be updated.
-  - 001-prd.md section 4 still lists "User authentication / accounts" as out of scope. 002
-    declares that it extends 001. Consider annotating 001 to point to 002.
+Follow-up required (outside this command's write scope; the constitution now requires these, and
+the constitution conflicts with the current text until they are done):
+  - 001-prd.md section 8 (API, draft) lists only the `token` answer stream. It MUST add the
+    `thinking` event and the `support.reply.thinking.enabled` setting before implementation
+    (Principle V).
+  - specs/001-tech-support-chat/contracts/sse-events.md MUST add the `thinking` event schema and
+    its ordering relative to `token` events before implementation (Principle V). Also check
+    specs/001-tech-support-chat/contracts/chat-api.openapi.yaml for the same gap; it was not
+    reviewed in this command.
+  - CLAUDE.md architecture notes (Planned architecture, API draft) describe the SSE stream as
+    token-only. Update them to mention the `thinking` event and the memory exclusion (Governance:
+    CLAUDE.md MUST NOT contradict this constitution).
 
-Deferred items (open in 002-prd-user-auth.md section 13; intentionally not decided here):
-  - TODO(USER_STORE): durable store technology (002 default: embedded DB for dev, Postgres for
-    prod). Must be recorded in 002 before implementation (Principle VI).
-  - Session mechanism: server-side cookie (002 default) vs. stateless JWT. Principle VI requires
-    only an HttpOnly cookie transport.
-  - Session lifetime: 8h idle / 7d absolute is pending confirmation. Not pinned here.
-  - Conversation ownership on restart: this version assumes ownership bindings are process-local
-    (002 default). Confirm.
-  - Open registration policy, email verification, password reset in MVP, anonymous trial,
-    bot sign-up mitigation, and social login readiness are unresolved. Not pinned here.
+Deferred items carried forward from 2.0.0 (unchanged, still open in 002-prd-user-auth.md
+section 13; intentionally not decided here):
+  - TODO(USER_STORE): durable store technology. Must be recorded in 002 before implementation.
+  - Session mechanism (server-side cookie vs. stateless JWT) and session lifetime.
+  - Conversation ownership on restart (assumed process-local).
+  - Open registration policy, email verification, password reset, anonymous trial, bot sign-up
+    mitigation, and social login readiness.
 
 Ratification date assumption: 2026-11-14, the date of first adoption. Confirm if an earlier
 adoption date applies.
@@ -112,9 +111,13 @@ usage, model selection, errors, rate limits, latency, billing questions, and int
   Caramel AI documentation or the support channel they already use.
 - Persona, scope, and guardrail rules MUST live in the backend system prompt. The UI MUST NOT
   alter them.
+- Model thinking (Principle IV) is shown to customers. The rules in this principle MUST apply to
+  thinking as well as to answers. The system prompt MUST NOT contain anything that would be unsafe
+  to show, such as secrets or internal-only business rules, because reasoning can echo it.
 
 **Rationale**: A general-purpose LLM fabricates confident answers about pricing and account facts
 unless explicit guardrails forbid it. Fabricated billing information damages customer trust.
+Thinking is a second output channel the customer reads, so it needs the same guardrails.
 
 ### IV. Resilient, Streamed Provider Calls
 
@@ -129,10 +132,24 @@ unless explicit guardrails forbid it. Fabricated billing information damages cus
   working when the provider is unavailable.
 - When a session expires during a chat, the UI MUST keep the unsent draft, ask the user to sign in
   again, and let the user resend the message after signing in.
+- The backend MAY request the model's reasoning ("thinking"). When it does, thinking MUST be
+  streamed as its own SSE event type named `thinking`. Thinking MUST NEVER be mixed into `token`
+  (answer) events.
+- The UI MUST render thinking in a separate bubble above the answer bubble. The thinking bubble MUST
+  be visually distinct and collapsible with an accessible toggle. It MUST NOT be announced by
+  screen readers while it streams.
+- Thinking MUST NOT be written to chat memory and MUST NOT be sent back to the model on later
+  turns. Only the user's message and the final answer text are remembered.
+- Thinking MUST be controlled by configuration, `support.reply.thinking.enabled`, which defaults
+  to `true`. With it set to `false`, the chat MUST behave exactly as it did before thinking was
+  added.
+- The first-token latency target applies to the first visible output, whether that output is
+  thinking or answer text.
 
 **Rationale**: Streaming is the main mechanism for perceived latency. Explicit timeouts prevent
 hung sessions and unbounded waits. Auth that depends on the provider would lock users out during
-provider outages.
+provider outages. Thinking is kept out of `token` events and out of memory so the answer stream
+and the conversation history contain only what the customer reads as the reply.
 
 ### V. Layered, Configuration-Driven Design
 
@@ -153,6 +170,9 @@ provider outages.
   Section 9. `POST /api/chat` with body `{ conversationId, message }` returns an SSE stream.
   `DELETE /api/chat/{conversationId}` clears that conversation's memory. Both require an
   authenticated session. Any change to the contract MUST update the PRD first.
+- The SSE stream carries `token` events (answer text) and `thinking` events (model reasoning,
+  Principle IV). `001-prd.md` Section 8 and `specs/001-tech-support-chat/contracts/sse-events.md`
+  MUST be updated to include the `thinking` event before implementation begins.
 
 **Rationale**: Separating layers keeps the persona, the model choice, and the auth mechanism
 independently changeable. Externalized configuration lets the model be swapped without code
@@ -247,4 +267,4 @@ I through VI and with the Technology and Quality Gates sections. Each violation 
 waived in the pull request with a recorded reason. Any complexity beyond the PRDs MUST be justified
 in writing.
 
-**Version**: 2.0.0 | **Ratified**: 2026-11-14 | **Last Amended**: 2026-11-21
+**Version**: 2.1.0 | **Ratified**: 2026-11-14 | **Last Amended**: 2026-11-28
