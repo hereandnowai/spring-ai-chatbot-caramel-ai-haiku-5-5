@@ -56,6 +56,9 @@ export function useChat() {
             if (event.type === 'token') {
               setPhase('streaming');
               patch(assistantId, (m) => ({ ...m, content: m.content + event.text }));
+            } else if (event.type === 'thinking') {
+              // Reasoning is not shown yet. Phase 3 (T045) appends it to the thinking bubble.
+              // It must not fall through to the failure branch below.
             } else if (event.type === 'done') {
               terminated = true;
               patch(assistantId, (m) => ({ ...m, status: 'complete' }));

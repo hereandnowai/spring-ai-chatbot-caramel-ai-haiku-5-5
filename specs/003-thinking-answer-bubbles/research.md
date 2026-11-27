@@ -33,6 +33,8 @@ Consequences, in order of impact:
 2. **`includeThoughts(false)` does not stop Gemma from returning thought parts.** Five shapes returned thought parts with it off. See R-6.
 3. `thinkingBudget` is rejected for this model. Do not set it (the brief allowed it only if Gemma accepted it).
 
+**Phase 2 re-run (T005, outcome A, native)**: `ThinkingSmokeIT#recordsThoughtAndAnswerPartsPerCallShape` was run again during Phase 2 (branch `main`) and passed. Report: `backend/target/thinking-spike/report.txt`. Four of the eight explicit-model calls returned a full reply (`model=gemma-4-26b-a4b-it`, `thoughtParts` 24 to 28, `answerParts` 11 to 21, `finishReason=STOP`). The other four returned transient 503 "high demand" and are retry-safe, not a design input. The route is therefore native. `support.reply.thinking.mode=native` is set in `application.properties`, and the tags tasks (T025 to T031) are skipped.
+
 **Rationale**: thought parts arrive with `includeThoughts(true)`. The spec's route (a) criterion is met.
 
 **Alternatives**: tags fallback (system-prompt `<thinking>` tags, streaming splitter). Not needed: the native route works, and tags would cost prompt tokens and split-tag risk. Kept as a reserved mode (R-9).

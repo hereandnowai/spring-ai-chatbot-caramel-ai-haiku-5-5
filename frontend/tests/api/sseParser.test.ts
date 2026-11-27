@@ -61,4 +61,27 @@ describe('SseParser', () => {
     const parser = new SseParser();
     expect(parser.push('event: token\ndata: not-json\n\n')).toEqual([]);
   });
+
+  it('decodes a thinking event with a JSON-string payload exactly like a token', () => {
+    const parser = new SseParser();
+    const events = parser.push('event: thinking\ndata: "The customer gets 429. Check the limit.\\n"\n\n');
+    expect(events).toEqual([{ type: 'thinking', text: 'The customer gets 429. Check the limit.\n' }]);
+  });
+
+  it('drops a malformed thinking payload instead of throwing', () => {
+    const parser = new SseParser();
+    expect(parser.push('event: thinking\ndata: not-json\n\n')).toEqual([]);
+  });
+
+  it('keeps arrival order when thinking arrives between two token events', () => {
+    const parser = new SseParser();
+    const events = parser.push(
+      'event: token\ndata: "A"\n\nevent: thinking\ndata: "B"\n\nevent: token\ndata: "C"\n\n',
+    );
+    expect(events).toEqual([
+      { type: 'token', text: 'A' },
+      { type: 'thinking', text: 'B' },
+      { type: 'token', text: 'C' },
+    ]);
+  });
 });

@@ -11,7 +11,11 @@ public final class TestSettings {
     public static SupportProperties withReplyLimits(Duration firstToken, Duration deadline) {
         return new SupportProperties(
                 new SupportProperties.Provider(Duration.ofSeconds(55)),
-                new SupportProperties.Reply(firstToken, deadline),
+                new SupportProperties.Reply(
+                        firstToken,
+                        deadline,
+                        new SupportProperties.Reply.Thinking(
+                                true, SupportProperties.Reply.Thinking.Mode.NATIVE)),
                 new SupportProperties.Memory(40, Duration.ofHours(2)),
                 new SupportProperties.RateLimit(20, false));
     }

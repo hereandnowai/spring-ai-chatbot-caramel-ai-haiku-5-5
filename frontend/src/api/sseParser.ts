@@ -65,7 +65,9 @@ function parseEvent(raw: string): ChatEvent | null {
   const data = dataLines.join('\n');
   switch (name) {
     case 'token':
-      return decodeToken(data);
+      return decodeText('token', data);
+    case 'thinking':
+      return decodeText('thinking', data);
     case 'done':
       return { type: 'done' };
     case 'error':
@@ -75,11 +77,14 @@ function parseEvent(raw: string): ChatEvent | null {
   }
 }
 
-/** Token data is a JSON string, so embedded newlines arrive escaped and safe. */
-function decodeToken(data: string): ChatEvent | null {
+/**
+ * Token and thinking data are JSON strings, so embedded newlines arrive escaped and safe. Both
+ * event types decode the same way (contracts/sse-thinking-event.md, client rule 1).
+ */
+function decodeText(type: 'token' | 'thinking', data: string): ChatEvent | null {
   try {
     const text: unknown = JSON.parse(data);
-    return typeof text === 'string' ? { type: 'token', text } : null;
+    return typeof text === 'string' ? { type, text } : null;
   } catch {
     return null;
   }

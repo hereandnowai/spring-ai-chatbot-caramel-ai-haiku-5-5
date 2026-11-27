@@ -79,6 +79,10 @@ public class ChatController {
                             objectMapper.writeValueAsString(token.text()))
                     .event("token")
                     .build();
+            case ChatEvent.Thinking thinking -> ServerSentEvent.<String>builder(
+                            objectMapper.writeValueAsString(thinking.text()))
+                    .event("thinking")
+                    .build();
             case ChatEvent.Done done -> ServerSentEvent.<String>builder("{}")
                     .event("done")
                     .build();

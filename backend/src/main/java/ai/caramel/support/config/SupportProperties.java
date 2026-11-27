@@ -24,10 +24,22 @@ public record SupportProperties(
     /** HTTP-level timeout applied to each call to the model provider (research R-4). */
     public record Provider(@NotNull @DefaultValue("55s") Duration timeout) {}
 
-    /** Deadlines for one streamed reply (spec FR-015, research R-5). */
+    /** Deadlines for one streamed reply (spec FR-015, research R-5), and the thinking settings. */
     public record Reply(
             @NotNull @DefaultValue("30s") Duration firstTokenTimeout,
-            @NotNull @DefaultValue("60s") Duration deadline) {}
+            @NotNull @DefaultValue("60s") Duration deadline,
+            @Valid @DefaultValue Thinking thinking) {
+
+        /**
+         * Reasoning ("thinking") settings (spec FR-023, research R-1, R-6, R-9). {@code enabled}
+         * false drops reasoning on the server; {@code mode} selects how reasoning is recognised.
+         */
+        public record Thinking(@DefaultValue("true") boolean enabled, @DefaultValue("NATIVE") Mode mode) {
+
+            /** NATIVE: the model returns thought parts. TAGS: reserved, not implemented (R-9). */
+            public enum Mode { NATIVE, TAGS }
+        }
+    }
 
     /** Conversation memory bounds (research R-10, R-16). */
     public record Memory(

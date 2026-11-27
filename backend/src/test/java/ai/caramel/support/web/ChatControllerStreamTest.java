@@ -73,6 +73,18 @@ class ChatControllerStreamTest {
     }
 
     @Test
+    void thinkingFrameComesBeforeTokenFrame() throws Exception {
+        when(chatService.stream(eq(CONVERSATION), eq("hi"))).thenReturn(Flux.just(
+                new ChatEvent.Thinking("abc"), new ChatEvent.Token("x"), new ChatEvent.Done()));
+
+        String body = streamBody(validRequest("hi"));
+
+        assertThat(body).contains("event:thinking").contains("\"abc\"");
+        assertThat(body.indexOf("event:thinking")).isLessThan(body.indexOf("event:token"));
+        assertThat(body.indexOf("event:token")).isLessThan(body.indexOf("event:done"));
+    }
+
+    @Test
     void newlinesInTokensAreEncodedInsideTheJsonString() throws Exception {
         when(chatService.stream(any(), any())).thenReturn(Flux.just(
                 new ChatEvent.Token("line one\nline two"), new ChatEvent.Done()));

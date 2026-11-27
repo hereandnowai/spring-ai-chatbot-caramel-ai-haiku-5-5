@@ -9,6 +9,9 @@ public sealed interface ChatEvent {
     /** A chunk of assistant text, in arrival order. */
     record Token(String text) implements ChatEvent {}
 
+    /** A chunk of model reasoning. Never answer text, and never written to memory (spec FR-032). */
+    record Thinking(String text) implements ChatEvent {}
+
     /** The reply completed normally. */
     record Done() implements ChatEvent {}
 
