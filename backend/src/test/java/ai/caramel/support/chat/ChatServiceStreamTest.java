@@ -11,7 +11,6 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -41,11 +40,11 @@ class ChatServiceStreamTest {
         // ChatClient reads the model's options; a bare mock returns null for them.
         when(chatModel.getOptions()).thenReturn(ChatOptions.builder().build());
         ChatMemory memory = MessageWindowChatMemory.builder().maxMessages(40).build();
-        ChatClient client = ChatClient.builder(chatModel)
-                .defaultAdvisors(MessageChatMemoryAdvisor.builder(memory).build())
-                .build();
+        // No memory advisor: ChatService owns memory writes (research R-8).
+        ChatClient client = ChatClient.builder(chatModel).build();
         service = new ChatService(client, memory, new ChatErrorMapper(),
-                new ConversationRegistry(Clock.systemUTC()), TestSettings.defaults());
+                new ConversationRegistry(Clock.systemUTC()), TestSettings.defaults(),
+                new NativeReplyPartClassifier(true));
     }
 
     @Test

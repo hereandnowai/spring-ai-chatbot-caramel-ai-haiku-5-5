@@ -72,6 +72,24 @@ class ConversationIsolationTest {
         assertThat(chatMemory.get(second)).extracting(Message::getText).contains("reply-from-b");
     }
 
+    /**
+     * Memory writes are owned by the service and keyed by conversation id. Each conversation keeps
+     * its own question and answer, and neither sees the other's (spec FR-006, research R-8).
+     */
+    @Test
+    void serviceWritesEachConversationsOwnTurnToItsOwnMemory() {
+        String first = UUID.randomUUID().toString();
+        String second = UUID.randomUUID().toString();
+
+        chatService.stream(first, "alpha-question").blockLast();
+        chatService.stream(second, "beta-question").blockLast();
+
+        assertThat(chatMemory.get(first)).extracting(Message::getText)
+                .containsExactly("alpha-question", "reply-from-a");
+        assertThat(chatMemory.get(second)).extracting(Message::getText)
+                .containsExactly("beta-question", "reply-from-b");
+    }
+
     private static ChatResponse chunk(String text) {
         return new ChatResponse(List.of(new Generation(new AssistantMessage(text))));
     }

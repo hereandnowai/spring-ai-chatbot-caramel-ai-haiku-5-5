@@ -36,10 +36,20 @@ export interface ChatFailure {
   retryAfterSeconds?: number;
 }
 
+/** Reasoning shown in its own bubble (data-model.md section 2). Assistant replies only. */
+export type ThinkingStatus = 'streaming' | 'done' | 'stopped';
+
 export interface ChatMessage {
   id: string;
   role: MessageRole;
   content: string;
   status: MessageStatus;
   error?: ChatFailure;
+  /** Reasoning text, appended in arrival order. Never part of `content`. */
+  thinking?: string;
+  thinkingStatus?: ThinkingStatus;
+  /** Epoch milliseconds at the first non-blank thinking text. */
+  thinkingStartedAt?: number;
+  /** Epoch milliseconds at the first answer token. */
+  thinkingEndedAt?: number;
 }

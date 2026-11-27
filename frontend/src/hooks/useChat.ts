@@ -53,12 +53,13 @@ export function useChat() {
           message: text,
           signal: controller.signal,
           onEvent: (event) => {
+            // Read the clock here, at event time. State updaters can run later, during render.
+            const now = Date.now();
             if (event.type === 'token') {
               setPhase('streaming');
-              patch(assistantId, (m) => ({ ...m, content: m.content + event.text }));
+              patch(assistantId, (m) => withAnswerText(m, event.text, now));
             } else if (event.type === 'thinking') {
-              // Reasoning is not shown yet. Phase 3 (T045) appends it to the thinking bubble.
-              // It must not fall through to the failure branch below.
+              patch(assistantId, (m) => withThinkingText(m, event.text, now));
             } else if (event.type === 'done') {
               terminated = true;
               patch(assistantId, (m) => ({ ...m, status: 'complete' }));
@@ -138,6 +139,33 @@ export function useChat() {
   }, [conversationId]);
 
   return { conversationId, messages, phase, send, retry, reset };
+}
+
+/** Adds answer text. The first answer token ends the thinking state (data-model.md section 2.3). */
+function withAnswerText(m: ChatMessage, text: string, now: number): ChatMessage {
+  const next: ChatMessage = { ...m, content: m.content + text };
+  if (m.thinkingStatus === 'streaming') {
+    return { ...next, thinkingStatus: 'done', thinkingEndedAt: now };
+  }
+  return next;
+}
+
+/**
+ * Adds reasoning text in arrival order (contracts/sse-thinking-event.md, client rules 2 and 3).
+ * The state moves to `streaming` once, at the first non-blank text before answer text. Later
+ * reasoning is appended and changes nothing else (research R-14).
+ */
+function withThinkingText(m: ChatMessage, text: string, now: number): ChatMessage {
+  const thinking = (m.thinking ?? '') + text;
+  if (m.thinkingStatus !== undefined || text.trim() === '') {
+    return { ...m, thinking };
+  }
+  if (m.content === '') {
+    return { ...m, thinking, thinkingStatus: 'streaming', thinkingStartedAt: now };
+  }
+  // Reasoning after answer text with no earlier reasoning state. The true start time is unknown,
+  // so the bubble is marked done at arrival. It never moves back to streaming (R-14).
+  return { ...m, thinking, thinkingStatus: 'done', thinkingStartedAt: now, thinkingEndedAt: now };
 }
 
 function failureFrom(err: unknown): ChatFailure {

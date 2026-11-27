@@ -56,6 +56,19 @@ class MemoryWindowTest {
         assertThat(texts).hasSizeLessThanOrEqualTo(40);
     }
 
+    /**
+     * Each completed turn adds exactly two messages: the user's question and the answer text. The
+     * service writes both itself after the turn completes (research R-8).
+     */
+    @Test
+    void eachCompletedTurnAddsExactlyTwoMessages() {
+        String conversation = UUID.randomUUID().toString();
+        for (int turn = 1; turn <= 3; turn++) {
+            chatService.stream(conversation, "question " + turn).blockLast();
+            assertThat(chatMemory.get(conversation)).hasSize(2 * turn);
+        }
+    }
+
     @Test
     void oldestWholeTurnsAreEvictedWhenTheWindowIsFull() {
         String conversation = UUID.randomUUID().toString();

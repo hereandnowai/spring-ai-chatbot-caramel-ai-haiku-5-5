@@ -15,7 +15,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -47,12 +46,12 @@ class ChatServiceFailureTest {
         chatModel = mock(ChatModel.class);
         when(chatModel.getOptions()).thenReturn(ChatOptions.builder().build());
         memory = MessageWindowChatMemory.builder().maxMessages(40).build();
-        ChatClient client = ChatClient.builder(chatModel)
-                .defaultAdvisors(MessageChatMemoryAdvisor.builder(memory).build())
-                .build();
+        // No memory advisor: ChatService owns memory writes (research R-8).
+        ChatClient client = ChatClient.builder(chatModel).build();
         service = new ChatService(client, memory, new ChatErrorMapper(),
                 new ConversationRegistry(Clock.systemUTC()),
-                TestSettings.withReplyLimits(Duration.ofMillis(300), Duration.ofMillis(1000)));
+                TestSettings.withReplyLimits(Duration.ofMillis(300), Duration.ofMillis(1000)),
+                new NativeReplyPartClassifier(true));
     }
 
     @Test
@@ -127,6 +126,22 @@ class ChatServiceFailureTest {
 
         List<String> texts = memory.get(conversation).stream().map(Message::getText).toList();
         assertThat(texts).containsExactly("first question", "first answer");
+    }
+
+    /**
+     * Memory is written only after a turn completes (research R-8). A failed turn therefore never
+     * reaches memory at all, so nothing needs restoring, and a retry cannot duplicate the question.
+     */
+    @Test
+    void failedFirstTurnWritesNothingToMemory() {
+        String conversation = UUID.randomUUID().toString();
+        when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.error(new IOException("boom")));
+
+        StepVerifier.create(service.stream(conversation, "first question"))
+                .assertNext(event -> assertThat(event).isInstanceOf(ChatEvent.Failed.class))
+                .verifyComplete();
+
+        assertThat(memory.get(conversation)).isEmpty();
     }
 
     private static ChatResponse chunk(String text) {

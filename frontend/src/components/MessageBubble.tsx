@@ -1,5 +1,6 @@
 import type { ChatMessage } from '../types/chat';
 import { ErrorBanner } from './ErrorBanner';
+import { ThinkingBubble } from './ThinkingBubble';
 
 interface Props {
   message: ChatMessage;
@@ -14,10 +15,23 @@ const LABELS: Record<ChatMessage['role'], string> = {
 
 export function MessageBubble({ message, onRetry }: Props) {
   const isStopped = message.status === 'failed' || message.status === 'interrupted';
+  // Reasoning is shown only for assistant replies, and only when there is visible text to show.
+  const showThinking =
+    message.role === 'assistant' &&
+    message.thinkingStatus !== undefined &&
+    (message.thinking ?? '').trim() !== '';
 
   return (
     <article className={`bubble bubble--${message.role}`} data-status={message.status}>
       <header className="bubble__label">{LABELS[message.role]}</header>
+      {showThinking && message.thinkingStatus !== undefined && (
+        <ThinkingBubble
+          thinking={message.thinking ?? ''}
+          status={message.thinkingStatus}
+          startedAt={message.thinkingStartedAt}
+          endedAt={message.thinkingEndedAt}
+        />
+      )}
       {(message.content !== '' || message.status === 'streaming') && (
         <p className="bubble__text">
           {message.content}
