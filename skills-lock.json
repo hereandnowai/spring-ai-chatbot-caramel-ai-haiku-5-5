@@ -20,6 +20,20 @@
       "skillPath": "skills/java-springboot/SKILL.md",
       "computedHash": "7a3a5343773c126e788966041eca919180e3347f01b66d5dea8dd9923cafd897"
     },
+    "spring-ai": {
+      "source": "hereandnowai/agent-skills",
+      "commit": "2e5a22d4f89d33a11369584a08f16a2f7bc32cc3",
+      "sourceType": "github",
+      "skillPath": "spring-ai/SKILL.md",
+      "computedHash": "c4edfd36c4a160be85c57c359690d69c08e1e4f166451c45738e13626e928d71"
+    },
+    "spring-ai-rag": {
+      "source": "hereandnowai/agent-skills",
+      "commit": "2e5a22d4f89d33a11369584a08f16a2f7bc32cc3",
+      "sourceType": "github",
+      "skillPath": "spring-ai-rag/SKILL.md",
+      "computedHash": "78d21eaf9356e93f58004751ae17352899c6a19e91eba6aea26761ffb5f7164b"
+    },
     "vercel-react-best-practices": {
       "source": "vercel-labs/agent-skills",
       "sourceType": "github",
