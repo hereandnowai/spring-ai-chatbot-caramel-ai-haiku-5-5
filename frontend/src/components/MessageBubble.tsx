@@ -1,5 +1,6 @@
 import type { ChatMessage } from '../types/chat';
 import { ErrorBanner } from './ErrorBanner';
+import { MarkdownContent } from './MarkdownContent';
 import { ThinkingBubble } from './ThinkingBubble';
 
 interface Props {
@@ -15,6 +16,8 @@ const LABELS: Record<ChatMessage['role'], string> = {
 
 export function MessageBubble({ message, onRetry }: Props) {
   const isStopped = message.status === 'failed' || message.status === 'interrupted';
+  const isAssistant = message.role === 'assistant';
+  const Tag = isAssistant ? 'div' : 'p';
   // Reasoning is shown only for assistant replies, and only when there is visible text to show.
   const showThinking =
     message.role === 'assistant' &&
@@ -33,12 +36,14 @@ export function MessageBubble({ message, onRetry }: Props) {
         />
       )}
       {(message.content !== '' || message.status === 'streaming') && (
-        <p className="bubble__text">
-          {message.content}
+        // Answers hold block Markdown (lists, tables, code), so they sit in a <div>. A <p> cannot
+        // contain those elements. The customer's own text stays a plain <p>.
+        <Tag className={isAssistant ? 'bubble__text markdown' : 'bubble__text'}>
+          {isAssistant ? <MarkdownContent text={message.content} /> : message.content}
           {message.status === 'streaming' && (
             <span className="bubble__cursor" aria-hidden="true"> ▍</span>
           )}
-        </p>
+        </Tag>
       )}
       {message.status === 'interrupted' && !message.error && (
         <p className="bubble__note">This reply was interrupted.</p>
