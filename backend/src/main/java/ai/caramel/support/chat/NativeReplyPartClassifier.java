@@ -10,8 +10,9 @@ import org.springframework.ai.chat.model.Generation;
  * gives no event. This class holds no state across parts, so {@link #newSession()} returns a
  * session that only forwards.
  *
- * <p>{@code thinkingEnabled} is stored here and applied in US2 (T055): when false, thought parts
- * are dropped before they reach the stream.
+ * <p>When {@code thinkingEnabled} is false, thought parts are dropped before they reach the stream
+ * (contracts/sse-thinking-event.md section 6, rule 2). Thought parts with blank text are dropped
+ * too, so a blank chunk never produces a {@code thinking} event.
  */
 public final class NativeReplyPartClassifier implements ReplyPartClassifier {
 
@@ -34,6 +35,9 @@ public final class NativeReplyPartClassifier implements ReplyPartClassifier {
                     return List.of();
                 }
                 if (isThought(part)) {
+                    if (!thinkingEnabled || text.isBlank()) {
+                        return List.of();
+                    }
                     return List.of(new ChatEvent.Thinking(text));
                 }
                 return List.of(new ChatEvent.Token(text));

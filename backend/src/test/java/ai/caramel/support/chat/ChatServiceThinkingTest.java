@@ -27,6 +27,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -151,11 +152,47 @@ class ChatServiceThinkingTest {
                 .verifyComplete();
     }
 
+    @Test
+    void thinkingDisabledSendsNoThinkingEvent() {
+        service = serviceWith(TestSettings.thinkingDisabled());
+        when(chatModel.stream(any(Prompt.class))).thenReturn(
+                Flux.just(response(thought(THOUGHT), answer(ANSWER))));
+
+        StepVerifier.create(service.stream(CONVERSATION, "why 429?"))
+                .expectNext(new ChatEvent.Token(ANSWER))
+                .expectNext(new ChatEvent.Done())
+                .verifyComplete();
+
+        List<Message> stored = memory.get(CONVERSATION);
+        assertThat(stored).hasSize(2);
+        assertThat(stored.get(1).getText()).isEqualTo(ANSWER);
+    }
+
+    @Test
+    void thinkingDisabledRequestsNoThoughts() {
+        // The real model reports Google options as its defaults; the merged request options keep
+        // that type. A generic default would drop the Google-specific includeThoughts field.
+        when(chatModel.getOptions()).thenReturn(GoogleGenAiChatOptions.builder().build());
+        service = serviceWith(TestSettings.thinkingDisabled());
+        when(chatModel.stream(any(Prompt.class))).thenReturn(
+                Flux.just(response(answer(ANSWER))));
+
+        StepVerifier.create(service.stream(CONVERSATION, "why 429?"))
+                .expectNext(new ChatEvent.Token(ANSWER))
+                .expectNext(new ChatEvent.Done())
+                .verifyComplete();
+
+        ArgumentCaptor<Prompt> prompt = ArgumentCaptor.forClass(Prompt.class);
+        verify(chatModel).stream(prompt.capture());
+        GoogleGenAiChatOptions options = (GoogleGenAiChatOptions) prompt.getValue().getOptions();
+        assertThat(options.getIncludeThoughts()).isFalse();
+    }
+
     private ChatService serviceWith(SupportProperties settings) {
         ChatClient client = ChatClient.builder(chatModel).build();
         return new ChatService(client, memory, new ChatErrorMapper(),
                 new ConversationRegistry(Clock.systemUTC()), settings,
-                new NativeReplyPartClassifier(true));
+                new NativeReplyPartClassifier(settings.reply().thinking().enabled()));
     }
 
     private static ChatResponse response(Generation... parts) {

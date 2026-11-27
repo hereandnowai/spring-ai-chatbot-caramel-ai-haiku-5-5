@@ -47,6 +47,22 @@ class NativeReplyPartClassifierTest {
         assertThat(session.finish()).isEmpty();
     }
 
+    @Test
+    void disabledDropsThoughtParts() {
+        ReplyPartClassifier.ReplySession session = new NativeReplyPartClassifier(false).newSession();
+
+        assertThat(session.accept(thought("I should check the rate limit."))).isEmpty();
+        assertThat(session.accept(answer("Slow down and retry."))).containsExactly(
+                new ChatEvent.Token("Slow down and retry."));
+    }
+
+    @Test
+    void blankThinkingIsDropped() {
+        ReplyPartClassifier.ReplySession session = new NativeReplyPartClassifier(true).newSession();
+
+        assertThat(session.accept(thought("   \n"))).isEmpty();
+    }
+
     private static Generation thought(String text) {
         return new Generation(AssistantMessage.builder()
                 .content(text)
