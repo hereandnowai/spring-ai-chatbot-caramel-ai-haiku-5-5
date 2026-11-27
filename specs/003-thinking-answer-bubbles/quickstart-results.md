@@ -75,3 +75,14 @@ Timing was not recorded for this mode in this run.
 - Time to first visible output in the **browser** (the 2-second target is measured at the HTTP layer only here).
 - Time to first thinking and answer in a browser with the bubble rendered.
 - All UI steps listed above.
+
+## Re-verification run (Phase 7 re-run, same date)
+
+Re-ran T084 to T088 and the checkpoint. T089 stays open: its browser steps (§3 to §6, §9 to §11, and the UI part of §12) still cannot run in this session, so the file being non-empty does not complete the task.
+
+- **T087 (thinking on)**: its Verify passes. A timed run gave 25 `thinking`, 13 `token`, and 1 `done` frames. **All three event types arrived at 19.75 s after the request, in one batch.** The total time was 19.76 s. This is the same streaming defect as in the section above, reproduced. Frames are not delivered as they are produced.
+- **T088 (thinking off)**: its Verify passes. The backend was restarted with `SUPPORT_REPLY_THINKING_ENABLED=false`. Result: 0 `thinking`, 15 `token`, 1 `done`, 0 `error`.
+- **Backend suite**: `mvn -q -B test` exits 0. 63 tests, 0 failures, 0 errors, 0 skipped. `ApiKeyLeakTest` (2 tests), `StreamingFlushTest` (1), and `ChatControllerStreamTest` (8) all pass. The expected `support.reply.thinking.mode=tags is not implemented` startup failure is logged by `ReplyClassifierConfigTest`, which asserts it.
+- **Frontend gates**: `npm test` gives 61 tests in 14 files, all passing. `npm run build` passes. `npm run verify:no-secrets` reports OK.
+- The backend started for these checks was stopped after use. Only the processes this session started were stopped.
+- An extra in-session request (message `x`, conversation `3f2b8c1e-...0c`) was sent by mistake during the timed check. It may have added one turn to that conversation's in-memory history. It does not affect any result above.
