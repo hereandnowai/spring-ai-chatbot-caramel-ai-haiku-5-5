@@ -2,6 +2,7 @@ package ai.caramel.support.live;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ai.caramel.support.TestcontainersConfiguration;
 import ai.caramel.support.chat.ChatEvent;
 import ai.caramel.support.chat.ChatService;
 import java.io.BufferedWriter;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 import reactor.core.publisher.Flux;
 import tools.jackson.databind.ObjectMapper;
@@ -35,6 +37,7 @@ import tools.jackson.databind.ObjectMapper;
  * <p>Skipped unless {@code GOOGLE_API_KEY} is set. Never runs in CI.
  */
 @SpringBootTest
+@Import(TestcontainersConfiguration.class)
 @EnabledIfEnvironmentVariable(named = "GOOGLE_API_KEY", matches = ".+")
 class GuardrailEvalIT {
 

@@ -1,0 +1,21 @@
+# Local development database for the user store (PostgreSQL 17, same image as the Testcontainers tests).
+# Start it with: docker compose up -d postgres
+# Credentials come from the project-root .env (see .env.example). The port is bound to localhost only.
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      retries: 10
+
+volumes:
+  pgdata:
