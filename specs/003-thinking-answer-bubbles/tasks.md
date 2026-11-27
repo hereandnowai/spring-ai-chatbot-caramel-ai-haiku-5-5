@@ -22,10 +22,10 @@ Mark each task [X] immediately after its Verify command passes. Never mark a tas
 
 **Purpose**: Branch check, new frontend dependencies, and config properties.
 
-- [ ] T001 Check the current branch is `main` or `003-thinking-answer-bubbles` (read-only; do not create, switch, or delete branches) in `.git/HEAD`. Verify: `test "$(git branch --show-current)" = main || test "$(git branch --show-current)" = 003-thinking-answer-bubbles`
-- [ ] T002 [P] Install `react-markdown@^10.1.0` and `remark-gfm@^4.0.1` as dependencies: run `npm install react-markdown@^10.1.0 remark-gfm@^4.0.1` inside `frontend/`, which writes `frontend/package.json` and `frontend/package-lock.json`. Verify: `cd frontend && npm ls react-markdown remark-gfm`
-- [ ] T003 [P] Add the line `support.reply.thinking.enabled=true` under the "Support service behaviour" block in `backend/src/main/resources/application.properties`. Verify: `grep -qx 'support.reply.thinking.enabled=true' backend/src/main/resources/application.properties`
-- [ ] T004 Change `spring.ai.google.genai.chat.max-output-tokens` from `1024` to `2048` in `backend/src/main/resources/application.properties` (research R-3: thought tokens count toward the cap). Verify: `grep -qx 'spring.ai.google.genai.chat.max-output-tokens=2048' backend/src/main/resources/application.properties`
+- [X] T001 Check the current branch is `main` or `003-thinking-answer-bubbles` (read-only; do not create, switch, or delete branches) in `.git/HEAD`. Verify: `test "$(git branch --show-current)" = main || test "$(git branch --show-current)" = 003-thinking-answer-bubbles`
+- [X] T002 [P] Install `react-markdown@^10.1.0` and `remark-gfm@^4.0.1` as dependencies: run `npm install react-markdown@^10.1.0 remark-gfm@^4.0.1` inside `frontend/`, which writes `frontend/package.json` and `frontend/package-lock.json`. Verify: `cd frontend && npm ls react-markdown remark-gfm`
+- [X] T003 [P] Add the line `support.reply.thinking.enabled=true` under the "Support service behaviour" block in `backend/src/main/resources/application.properties`. Verify: `grep -qx 'support.reply.thinking.enabled=true' backend/src/main/resources/application.properties`
+- [X] T004 Change `spring.ai.google.genai.chat.max-output-tokens` from `1024` to `2048` in `backend/src/main/resources/application.properties` (research R-3: thought tokens count toward the cap). Verify: `grep -qx 'spring.ai.google.genai.chat.max-output-tokens=2048' backend/src/main/resources/application.properties`
 
 Checkpoint: cd backend && mvn -q -B test && cd ../frontend && npm test
 
