@@ -44,6 +44,8 @@ export function useChat() {
           // A reply that already has text is interrupted; one with no text has failed.
           status: aborted || m.content !== '' ? 'interrupted' : 'failed',
           error: aborted ? undefined : failure,
+          // Keep the reasoning received, and mark it Stopped whatever state it was in (spec FR-041).
+          ...(m.thinking?.trim() ? { thinkingStatus: 'stopped' as const } : {}),
         }));
       };
 
@@ -53,6 +55,10 @@ export function useChat() {
           message: text,
           signal: controller.signal,
           onEvent: (event) => {
+            // New chat stopped this stream. Its late events must not touch the screen (spec FR-013).
+            if (inFlight.current !== controller) {
+              return;
+            }
             // Read the clock here, at event time. State updaters can run later, during render.
             const now = Date.now();
             if (event.type === 'token') {
@@ -76,8 +82,12 @@ export function useChat() {
       } catch (err) {
         fail(controller.signal.aborted ? undefined : failureFrom(err), controller.signal.aborted);
       } finally {
-        inFlight.current = null;
-        setPhase('idle');
+        // Only the stream that still owns the in-flight slot may release it. A stream stopped by
+        // New chat must not clear a newer send's slot.
+        if (inFlight.current === controller) {
+          inFlight.current = null;
+          setPhase('idle');
+        }
       }
     },
     [conversationId, patch],
@@ -119,7 +129,17 @@ export function useChat() {
         return;
       }
 
-      patch(assistantId, (m) => ({ ...m, content: '', status: 'streaming', error: undefined }));
+      // A retry starts the reply from nothing: the reasoning, its timing, and the answer are cleared.
+      patch(assistantId, (m) => ({
+        ...m,
+        content: '',
+        status: 'streaming',
+        error: undefined,
+        thinking: undefined,
+        thinkingStatus: undefined,
+        thinkingStartedAt: undefined,
+        thinkingEndedAt: undefined,
+      }));
       await runReply(question.content, assistantId);
     },
     [messages, patch, runReply],
@@ -132,6 +152,8 @@ export function useChat() {
    */
   const reset = useCallback(() => {
     inFlight.current?.abort();
+    // Release the slot now, so a send right after New chat is not blocked by the stopped stream.
+    inFlight.current = null;
     void clearConversation(conversationId).catch(() => undefined);
     setConversationId(crypto.randomUUID());
     setMessages([]);

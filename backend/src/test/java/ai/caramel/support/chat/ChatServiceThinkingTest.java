@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import ai.caramel.support.TestSettings;
 import ai.caramel.support.config.SupportProperties;
+import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
@@ -30,6 +31,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.Sinks;
 import reactor.test.StepVerifier;
 
 /**
@@ -186,6 +188,69 @@ class ChatServiceThinkingTest {
         verify(chatModel).stream(prompt.capture());
         GoogleGenAiChatOptions options = (GoogleGenAiChatOptions) prompt.getValue().getOptions();
         assertThat(options.getIncludeThoughts()).isFalse();
+    }
+
+    /**
+     * Spec FR-014 and FR-017: a provider error after reasoning ends the reply as Failed and writes
+     * nothing to memory, so a retry cannot duplicate the question.
+     */
+    @Test
+    void failureAfterThinkingLeavesMemoryUnchanged() {
+        when(chatModel.stream(any(Prompt.class))).thenReturn(
+                Flux.concat(
+                        Flux.just(response(thought(THOUGHT))),
+                        Flux.error(new IOException("dropped"))));
+
+        StepVerifier.create(service.stream(CONVERSATION, "why 429?"))
+                .expectNext(new ChatEvent.Thinking(THOUGHT))
+                .assertNext(event -> {
+                    assertThat(event).isInstanceOf(ChatEvent.Failed.class);
+                    assertThat(((ChatEvent.Failed) event).failure().code())
+                            .isEqualTo(ChatErrorCode.PROVIDER_UNAVAILABLE);
+                })
+                .verifyComplete();
+
+        assertThat(memory.get(CONVERSATION)).isEmpty();
+    }
+
+    /**
+     * FR-047 and research R-10: a reply that contains reasoning but no answer text is a failure,
+     * never a successful Done. The client cannot detect this, so the server must.
+     */
+    @Test
+    void thinkingOnlyReplyFailsWithInternalError() {
+        when(chatModel.stream(any(Prompt.class))).thenReturn(
+                Flux.just(response(thought(THOUGHT))));
+
+        StepVerifier.create(service.stream(CONVERSATION, "why 429?"))
+                .expectNext(new ChatEvent.Thinking(THOUGHT))
+                .assertNext(event -> {
+                    assertThat(event).isInstanceOf(ChatEvent.Failed.class);
+                    assertThat(((ChatEvent.Failed) event).failure().code())
+                            .isEqualTo(ChatErrorCode.INTERNAL_ERROR);
+                })
+                .verifyComplete();
+
+        assertThat(memory.get(CONVERSATION)).isEmpty();
+    }
+
+    /**
+     * New chat (spec FR-013) cancels the reply. A cancel during reasoning writes no memory and
+     * emits nothing after the cancel.
+     */
+    @Test
+    void cancelWhileThinkingWritesNoMemory() {
+        Sinks.Many<ChatResponse> model = Sinks.many().unicast().onBackpressureBuffer();
+        when(chatModel.stream(any(Prompt.class))).thenReturn(model.asFlux());
+
+        StepVerifier.create(service.stream(CONVERSATION, "why 429?"))
+                .then(() -> model.tryEmitNext(response(thought(THOUGHT))))
+                .expectNext(new ChatEvent.Thinking(THOUGHT))
+                .thenCancel()
+                .verify();
+
+        model.tryEmitNext(response(answer(ANSWER)));
+        assertThat(memory.get(CONVERSATION)).isEmpty();
     }
 
     private ChatService serviceWith(SupportProperties settings) {

@@ -121,8 +121,14 @@ public class ChatService {
      * Writes the completed turn to memory, then emits {@link ChatEvent.Done}. Only the question
      * and the answer text are stored. The write runs before Done, so the next turn always sees
      * this one in its history.
+     *
+     * <p>A reply with no answer text (reasoning only) is a failure, not a success: it ends as
+     * {@code INTERNAL_ERROR} and writes nothing (spec FR-047, research R-10).
      */
     private Flux<ChatEvent> commitTurn(String conversationId, String message, StringBuilder answer) {
+        if (answer.isEmpty()) {
+            return Flux.just(new ChatEvent.Failed(ChatFailure.of(ChatErrorCode.INTERNAL_ERROR)));
+        }
         chatMemory.add(conversationId, List.of(
                 new UserMessage(message),
                 new AssistantMessage(answer.toString())));

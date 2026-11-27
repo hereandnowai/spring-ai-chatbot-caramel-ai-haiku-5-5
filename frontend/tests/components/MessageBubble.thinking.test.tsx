@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { MessageBubble } from '../../src/components/MessageBubble';
 import type { ChatMessage } from '../../src/types/chat';
 
@@ -60,5 +60,31 @@ describe('MessageBubble thinking', () => {
     );
     expect(container.querySelector('.thinking')).toBeNull();
     expect(screen.queryByText('should never show')).toBeNull();
+  });
+
+  it('Stopped thinking bubble sits above the error banner, with Retry on the answer', () => {
+    const onRetry = vi.fn();
+    const { container } = render(
+      <MessageBubble
+        message={{
+          ...base,
+          content: '',
+          status: 'failed',
+          error: { code: 'TIMEOUT', message: 'The reply took too long. Please try again.' },
+          thinking: 'Checking the limit.',
+          thinkingStatus: 'stopped',
+        }}
+        onRetry={onRetry}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: /Stopped/ })).toBeInTheDocument();
+    const thinking = container.querySelector('.thinking');
+    const alert = screen.getByRole('alert');
+    expect(thinking!.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const retry = within(alert).getByRole('button', { name: 'Retry' });
+    fireEvent.click(retry);
+    expect(onRetry).toHaveBeenCalledWith('a1');
   });
 });
