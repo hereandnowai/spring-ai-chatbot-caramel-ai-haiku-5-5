@@ -43,7 +43,7 @@ React + TypeScript SPA → HTTP/SSE → Spring Boot backend (Spring AI) → Goog
 
 API (draft):
 
-- `POST /api/chat`: body `{ conversationId, message }`, reply streamed over SSE.
+- `POST /api/chat`: body `{ conversationId, message }`, reply streamed over SSE. The stream is `*(thinking / token) (done / error)`. `token` events carry answer text. `thinking` events carry the model's reasoning, as a separate event type, and are never mixed into `token`. The contract is in `specs/001-tech-support-chat/contracts/sse-events.md` and `specs/003-thinking-answer-bubbles/contracts/sse-thinking-event.md`.
 - `DELETE /api/chat/{conversationId}`: clears that conversation's memory. This backs the "New chat" action.
 
 ## Constraints that shape the code
@@ -54,6 +54,16 @@ API (draft):
 - The model name (`gemma-4-26b-a4b-it`) is set in application properties, not hardcoded.
 - Set timeouts on provider calls. Map provider failures (unavailable, timeout, rate limit) to friendly messages that the UI can show with a retry option.
 - Latency target: first token visible within about 2 seconds under normal conditions.
+
+## Thinking (model reasoning) architecture
+
+- Reasoning is requested per call with `GoogleGenAiChatOptions.builder().includeThoughts(enabled)`, passed to `ChatClient` with `.options(...)` in `ChatService`. The value comes from `support.reply.thinking.enabled`, which defaults to `true`.
+- `ChatService` streams with `.stream().chatResponse()`, not `.content()`. It iterates every `Generation` and routes each part on its `isThought` metadata. Thought parts become `thinking` events. Other parts become `token` events. With the setting `false`, thought parts are dropped on the server and never sent.
+- Thinking is never written to chat memory, and never sent back to the model on later turns (constitution IV, spec FR-032). `ChatService` owns memory. There is no `MessageChatMemoryAdvisor`. After a normal completion it writes exactly the user message and the answer text (non-thought parts). A failed or cancelled turn writes nothing.
+- A reply with no answer text ends in `error` with `INTERNAL_ERROR`, not `done`, and writes nothing to memory (spec FR-047).
+- Model override rule (research R-4): a raw `ChatModel` call with `GoogleGenAiChatOptions.builder()` must also call `.model(<configured model name>)`. Otherwise the options builder's default model replaces `gemma-4-26b-a4b-it` (measured: a 404 on `gemini-2.5-flash`). `ChatClient` merges per-request options onto the configured defaults, so chat calls made through `ChatClient` do not need `.model(...)`.
+- `spring.ai.google.genai.chat.max-output-tokens=2048`. Thought tokens count toward this cap. At 1024, a long answer was cut to 20 tokens after 1000 thought tokens (research R-3). Do not set `thinkingBudget` or `thinkingLevel` for this model: `thinkingBudget` is rejected with 400 (research R-1).
+- `includeThoughts(false)` does not stop Gemma from reasoning (research R-6). Disabling thinking hides the reasoning from the customer. It does not reduce the time to the first answer text.
 
 ## Scope
 
