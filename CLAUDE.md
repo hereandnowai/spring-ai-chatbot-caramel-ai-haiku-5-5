@@ -6,7 +6,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 The backend (`backend/`, Spring Boot 4.1.1 and Spring AI 2.0.1) and the frontend (`frontend/`, React 19, TypeScript, and Vite) are implemented. `prd.md` is the source of truth for scope. The spec, plan, and tasks are under `specs/001-tech-support-chat/`.
 
-Setup: copy `.env.example` to `.env` at the repository root and set `GOOGLE_API_KEY`. The backend refuses to start if the key is missing.
+Setup: copy `.env.example` to `.env` at the repository root and set `GOOGLE_API_KEY`, `POSTGRES_*`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, and `SESSION_COOKIE_SECURE`. The backend refuses to start if the key is missing. Values are never committed or printed.
+
+Docker is required. Backend tests need a running Docker engine, because Testcontainers starts PostgreSQL 17 (`pgvector/pgvector:pg17`) for them. The local database comes from `compose.yaml` at the repository root:
+
+- Start the database: `docker compose up -d`
+- Check it is healthy: `docker compose ps`
+- Stop it and keep its data: `docker compose stop postgres`
+- Remove the containers: `docker compose down` (never add `-v` unless you want to delete the data volume)
+
+The schema is managed only by Flyway. Migrations live in `backend/src/main/resources/db/migration`. Never edit a migration that has already run; add a new `V<n>__` file. Hibernate DDL and SQL schema initialization stay off.
 
 Backend, run from `backend/`:
 
@@ -16,6 +25,7 @@ Backend, run from `backend/`:
 - One test class: `mvn -B test -Dtest=ChatServiceStreamTest`
 - Live provider smoke test (needs a key): `mvn -B test -Dtest=ProviderSmokeIT`
 - Live guardrail evals (needs a key; replies are written to `backend/target/eval-report/` for review): `mvn -B test -Dtest=GuardrailEvalIT`
+- Auth and security tests (need Docker): `mvn -B test -Dtest=UnauthenticatedChatTest,CrossUserConversationTest,PasswordStorageTest,SessionCookieFlagsTest,AuthLogLeakTest`. These are the four constitution tests (their plan names are `ChatEndpointsAuthTest`, `ConversationOwnershipTest`, the hash check in `UserRepositoryTest`, and `SessionCookieTest`) plus the log-leak check.
 
 Frontend, run from `frontend/`:
 
@@ -38,7 +48,7 @@ Request path:
 React + TypeScript SPA → HTTP/SSE → Spring Boot backend (Spring AI) → Google AI Studio → `gemma-4-26b-a4b-it`
 
 - Keep the backend layers separate: controller (HTTP/SSE), service (ChatClient orchestration, system prompt, conversation handling), and Spring AI configuration (model, API key, chat memory).
-- Conversation memory is Spring AI chat memory, held in memory and keyed by a `conversationId` the client supplies. Nothing survives a server restart, and chat history is not persisted across sessions.
+- Conversation memory is Spring AI chat memory, held in memory and keyed by the signed-in user ID and a `conversationId` the client supplies. Chat memory does not survive a server restart, and chat history is not persisted across sessions. User accounts are stored in PostgreSQL.
 - The system prompt defines the Caramel AI support persona and scope limits. Persona and guardrail changes belong there, not in the UI.
 
 API (draft):
