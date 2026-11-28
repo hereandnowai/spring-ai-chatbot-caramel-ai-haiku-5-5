@@ -20,11 +20,20 @@ public class CsrfCookieFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
+        writeCookie(request);
+        filterChain.doFilter(request, response);
+    }
+
+    /**
+     * Writes the {@code XSRF-TOKEN} cookie for the token that is current for this request. Sign-in
+     * rotates the token, and Spring's rotation is deferred: it clears the old cookie and creates the
+     * new token only when something reads it. {@code AuthController} calls this after sign-in, so the
+     * browser gets the new token in the same response (002 research A-5). The value is never logged.
+     */
+    static void writeCookie(HttpServletRequest request) {
         CsrfToken csrfToken = (CsrfToken) request.getAttribute(CsrfToken.class.getName());
         if (csrfToken != null) {
-            // Reading the token is what makes Spring save it and write the cookie. The value is never logged.
             csrfToken.getToken();
         }
-        filterChain.doFilter(request, response);
     }
 }
