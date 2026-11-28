@@ -40,6 +40,9 @@ import reactor.test.StepVerifier;
  * key. Thought text must never reach the answer, the stream's answer text, or memory.
  */
 class ChatServiceThinkingTest {
+    /** The signed-in user every call in this test belongs to (002 research A-10). */
+    private static final String USER_A = "11111111-1111-1111-1111-111111111111";
+
 
     private static final String CONVERSATION = "22222222-2222-4222-8222-222222222222";
     private static final String THOUGHT = "The customer gets 429 after a burst.";
@@ -62,7 +65,7 @@ class ChatServiceThinkingTest {
         when(chatModel.stream(any(Prompt.class))).thenReturn(
                 Flux.just(response(thought(THOUGHT), answer(ANSWER))));
 
-        StepVerifier.create(service.stream(CONVERSATION, "why 429?"))
+        StepVerifier.create(service.stream(USER_A, CONVERSATION, "why 429?"))
                 .expectNext(new ChatEvent.Thinking(THOUGHT))
                 .expectNext(new ChatEvent.Token(ANSWER))
                 .expectNext(new ChatEvent.Done())
@@ -74,7 +77,7 @@ class ChatServiceThinkingTest {
         when(chatModel.stream(any(Prompt.class))).thenReturn(
                 Flux.just(response(thought(THOUGHT)), response(answer(ANSWER))));
 
-        StepVerifier.create(service.stream(CONVERSATION, "why 429?"))
+        StepVerifier.create(service.stream(USER_A, CONVERSATION, "why 429?"))
                 .expectNext(new ChatEvent.Thinking(THOUGHT))
                 .expectNext(new ChatEvent.Token(ANSWER))
                 .expectNext(new ChatEvent.Done())
@@ -86,7 +89,7 @@ class ChatServiceThinkingTest {
         when(chatModel.stream(any(Prompt.class))).thenReturn(
                 Flux.just(response(thought(THOUGHT), answer(ANSWER))));
 
-        StepVerifier.create(service.stream(CONVERSATION, "why 429?"))
+        StepVerifier.create(service.stream(USER_A, CONVERSATION, "why 429?"))
                 .thenConsumeWhile(event -> !(event instanceof ChatEvent.Done))
                 .assertNext(event -> {
                     assertThat(event).isInstanceOf(ChatEvent.Done.class);
@@ -108,8 +111,8 @@ class ChatServiceThinkingTest {
                 Flux.just(response(thought(THOUGHT), answer(ANSWER))),
                 Flux.just(response(answer("Check the per-minute limit first."))));
 
-        service.stream(CONVERSATION, "why 429?").blockLast();
-        service.stream(CONVERSATION, "and how do I fix it?").blockLast();
+        service.stream(USER_A, CONVERSATION, "why 429?").blockLast();
+        service.stream(USER_A, CONVERSATION, "and how do I fix it?").blockLast();
 
         ArgumentCaptor<Prompt> prompts = ArgumentCaptor.forClass(Prompt.class);
         verify(chatModel, times(2)).stream(prompts.capture());
@@ -137,7 +140,7 @@ class ChatServiceThinkingTest {
                         .concatWith(Mono.delay(Duration.ofMillis(500))
                                 .then(Mono.just(response(answer(ANSWER))))));
 
-        StepVerifier.create(service.stream(CONVERSATION, "why 429?"))
+        StepVerifier.create(service.stream(USER_A, CONVERSATION, "why 429?"))
                 .expectNext(new ChatEvent.Thinking(THOUGHT))
                 .expectNext(new ChatEvent.Token(ANSWER))
                 .expectNext(new ChatEvent.Done())
@@ -148,7 +151,7 @@ class ChatServiceThinkingTest {
                         .concatWith(Mono.delay(Duration.ofMillis(500))
                                 .then(Mono.just(response(answer(ANSWER))))));
 
-        StepVerifier.create(service.stream(CONVERSATION, "again"))
+        StepVerifier.create(service.stream(USER_A, CONVERSATION, "again"))
                 .expectNext(new ChatEvent.Token(ANSWER))
                 .expectNext(new ChatEvent.Done())
                 .verifyComplete();
@@ -160,7 +163,7 @@ class ChatServiceThinkingTest {
         when(chatModel.stream(any(Prompt.class))).thenReturn(
                 Flux.just(response(thought(THOUGHT), answer(ANSWER))));
 
-        StepVerifier.create(service.stream(CONVERSATION, "why 429?"))
+        StepVerifier.create(service.stream(USER_A, CONVERSATION, "why 429?"))
                 .expectNext(new ChatEvent.Token(ANSWER))
                 .expectNext(new ChatEvent.Done())
                 .verifyComplete();
@@ -179,7 +182,7 @@ class ChatServiceThinkingTest {
         when(chatModel.stream(any(Prompt.class))).thenReturn(
                 Flux.just(response(answer(ANSWER))));
 
-        StepVerifier.create(service.stream(CONVERSATION, "why 429?"))
+        StepVerifier.create(service.stream(USER_A, CONVERSATION, "why 429?"))
                 .expectNext(new ChatEvent.Token(ANSWER))
                 .expectNext(new ChatEvent.Done())
                 .verifyComplete();
@@ -201,7 +204,7 @@ class ChatServiceThinkingTest {
                         Flux.just(response(thought(THOUGHT))),
                         Flux.error(new IOException("dropped"))));
 
-        StepVerifier.create(service.stream(CONVERSATION, "why 429?"))
+        StepVerifier.create(service.stream(USER_A, CONVERSATION, "why 429?"))
                 .expectNext(new ChatEvent.Thinking(THOUGHT))
                 .assertNext(event -> {
                     assertThat(event).isInstanceOf(ChatEvent.Failed.class);
@@ -222,7 +225,7 @@ class ChatServiceThinkingTest {
         when(chatModel.stream(any(Prompt.class))).thenReturn(
                 Flux.just(response(thought(THOUGHT))));
 
-        StepVerifier.create(service.stream(CONVERSATION, "why 429?"))
+        StepVerifier.create(service.stream(USER_A, CONVERSATION, "why 429?"))
                 .expectNext(new ChatEvent.Thinking(THOUGHT))
                 .assertNext(event -> {
                     assertThat(event).isInstanceOf(ChatEvent.Failed.class);
@@ -243,7 +246,7 @@ class ChatServiceThinkingTest {
         Sinks.Many<ChatResponse> model = Sinks.many().unicast().onBackpressureBuffer();
         when(chatModel.stream(any(Prompt.class))).thenReturn(model.asFlux());
 
-        StepVerifier.create(service.stream(CONVERSATION, "why 429?"))
+        StepVerifier.create(service.stream(USER_A, CONVERSATION, "why 429?"))
                 .then(() -> model.tryEmitNext(response(thought(THOUGHT))))
                 .expectNext(new ChatEvent.Thinking(THOUGHT))
                 .thenCancel()

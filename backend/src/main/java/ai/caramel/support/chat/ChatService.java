@@ -53,13 +53,17 @@ public class ChatService {
      * Streams the reply to one message in the given conversation. Memory is scoped to
      * {@code conversationId}.
      *
+     * <p>{@code userId} is the authenticated user, read by the controller before the stream starts
+     * (002 research A-14). It is accepted here and not used yet; conversation ownership uses it in a
+     * later step.
+     *
      * <p>A failed, timed-out, or cancelled turn writes nothing to memory, so a retry does not
      * duplicate the question (research R-8, R-11).
      *
      * @throws ConversationBusyException synchronously, before any streaming, if a turn is already
      *     in flight for this conversation. The controller maps this to HTTP 409.
      */
-    public Flux<ChatEvent> stream(String conversationId, String message) {
+    public Flux<ChatEvent> stream(String userId, String conversationId, String message) {
         if (!conversations.tryBeginTurn(conversationId)) {
             throw new ConversationBusyException();
         }
@@ -81,7 +85,17 @@ public class ChatService {
      * <p>Order matters. {@code remove} cancels the in-flight turn. A cancelled turn writes nothing,
      * so clearing memory after that leaves the conversation empty.
      */
-    public void clear(String conversationId) {
+    public void clear(String userId, String conversationId) {
+        conversations.remove(conversationId);
+        chatMemory.clear(conversationId);
+    }
+
+    /**
+     * Expiry path for a conversation the idle sweep found. The sweep has no user ID yet, because
+     * ownership is not recorded until a later step, so this clears by conversation ID only. That is
+     * correct while memory is still keyed by conversation ID alone. Owner-aware expiry replaces this.
+     */
+    public void expire(String conversationId) {
         conversations.remove(conversationId);
         chatMemory.clear(conversationId);
     }

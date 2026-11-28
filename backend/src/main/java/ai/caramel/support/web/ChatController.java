@@ -1,5 +1,6 @@
 package ai.caramel.support.web;
 
+import ai.caramel.support.auth.AuthenticatedUser;
 import ai.caramel.support.chat.ChatErrorCode;
 import ai.caramel.support.chat.ChatEvent;
 import ai.caramel.support.chat.ChatFailureException;
@@ -11,6 +12,7 @@ import java.util.Set;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.codec.ServerSentEvent;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -47,8 +49,10 @@ public class ChatController {
      * after the first event, is an in-stream {@code error} event (research R-12).
      */
     @PostMapping(produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<ServerSentEvent<String>> chat(@Valid @RequestBody ChatRequest request) {
-        return chatService.stream(request.conversationId(), request.message())
+    public Flux<ServerSentEvent<String>> chat(@AuthenticationPrincipal AuthenticatedUser user,
+                                              @Valid @RequestBody ChatRequest request) {
+        // The user ID is read here, on the request thread, before the stream starts (002 research A-14).
+        return chatService.stream(user.id().toString(), request.conversationId(), request.message())
                 .<ServerSentEvent<String>>switchOnFirst((first, events) -> {
                     if (first.hasValue() && first.get() instanceof ChatEvent.Failed failed
                             && PRE_STREAM_FAILURES.contains(failed.failure().code())) {
@@ -64,8 +68,9 @@ public class ChatController {
      */
     @DeleteMapping("/{conversationId}")
     public ResponseEntity<Void> clear(
+            @AuthenticationPrincipal AuthenticatedUser user,
             @PathVariable @Pattern(regexp = ChatRequest.CONVERSATION_ID_REGEX) String conversationId) {
-        chatService.clear(conversationId);
+        chatService.clear(user.id().toString(), conversationId);
         return ResponseEntity.noContent().build();
     }
 

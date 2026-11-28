@@ -33,6 +33,9 @@ import reactor.core.publisher.Flux;
 @SpringBootTest(properties = "spring.ai.google.genai.api-key=test-key-not-real")
 @Import(TestcontainersConfiguration.class)
 class ConversationIsolationTest {
+    /** The signed-in user every call in this test belongs to (002 research A-10). */
+    private static final String USER_A = "11111111-1111-1111-1111-111111111111";
+
 
     @Autowired
     private ChatService chatService;
@@ -57,8 +60,8 @@ class ConversationIsolationTest {
         String first = UUID.randomUUID().toString();
         String second = UUID.randomUUID().toString();
 
-        chatService.stream(first, "alpha-question").blockLast();
-        chatService.stream(second, "beta-question").blockLast();
+        chatService.stream(USER_A, first, "alpha-question").blockLast();
+        chatService.stream(USER_A, second, "beta-question").blockLast();
 
         ArgumentCaptor<Prompt> prompts = ArgumentCaptor.forClass(Prompt.class);
         verify(chatModel, times(2)).stream(prompts.capture());
@@ -84,8 +87,8 @@ class ConversationIsolationTest {
         String first = UUID.randomUUID().toString();
         String second = UUID.randomUUID().toString();
 
-        chatService.stream(first, "alpha-question").blockLast();
-        chatService.stream(second, "beta-question").blockLast();
+        chatService.stream(USER_A, first, "alpha-question").blockLast();
+        chatService.stream(USER_A, second, "beta-question").blockLast();
 
         assertThat(chatMemory.get(first)).extracting(Message::getText)
                 .containsExactly("alpha-question", "reply-from-a");

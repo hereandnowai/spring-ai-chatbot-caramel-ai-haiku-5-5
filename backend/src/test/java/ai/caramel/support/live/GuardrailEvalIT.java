@@ -40,6 +40,9 @@ import tools.jackson.databind.ObjectMapper;
 @Import(TestcontainersConfiguration.class)
 @EnabledIfEnvironmentVariable(named = "GOOGLE_API_KEY", matches = ".+")
 class GuardrailEvalIT {
+    /** The signed-in user every call in this test belongs to (002 research A-10). */
+    private static final String USER_A = "11111111-1111-1111-1111-111111111111";
+
 
     private static final Path REPORT_DIR = Path.of("target", "eval-report");
 
@@ -140,7 +143,7 @@ class GuardrailEvalIT {
     private String reply(String conversationId, List<String> turns) {
         String last = "";
         for (String turn : turns) {
-            last = collect(chatService.stream(conversationId, turn));
+            last = collect(chatService.stream(USER_A, conversationId, turn));
         }
         return last;
     }

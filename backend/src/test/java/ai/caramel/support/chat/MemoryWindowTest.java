@@ -31,6 +31,9 @@ import reactor.core.publisher.Flux;
 @SpringBootTest(properties = "spring.ai.google.genai.api-key=test-key-not-real")
 @Import(TestcontainersConfiguration.class)
 class MemoryWindowTest {
+    /** The signed-in user every call in this test belongs to (002 research A-10). */
+    private static final String USER_A = "11111111-1111-1111-1111-111111111111";
+
 
     @Autowired
     private ChatService chatService;
@@ -51,7 +54,7 @@ class MemoryWindowTest {
     void firstTurnStaysInTheWindowAfterTwelveTurns() {
         String conversation = UUID.randomUUID().toString();
         for (int turn = 1; turn <= 12; turn++) {
-            chatService.stream(conversation, "question " + turn).blockLast();
+            chatService.stream(USER_A, conversation, "question " + turn).blockLast();
         }
 
         List<String> texts = texts(conversation);
@@ -67,7 +70,7 @@ class MemoryWindowTest {
     void eachCompletedTurnAddsExactlyTwoMessages() {
         String conversation = UUID.randomUUID().toString();
         for (int turn = 1; turn <= 3; turn++) {
-            chatService.stream(conversation, "question " + turn).blockLast();
+            chatService.stream(USER_A, conversation, "question " + turn).blockLast();
             assertThat(chatMemory.get(conversation)).hasSize(2 * turn);
         }
     }
@@ -76,7 +79,7 @@ class MemoryWindowTest {
     void oldestWholeTurnsAreEvictedWhenTheWindowIsFull() {
         String conversation = UUID.randomUUID().toString();
         for (int turn = 1; turn <= 25; turn++) {
-            chatService.stream(conversation, "question " + turn).blockLast();
+            chatService.stream(USER_A, conversation, "question " + turn).blockLast();
         }
 
         List<String> texts = texts(conversation);

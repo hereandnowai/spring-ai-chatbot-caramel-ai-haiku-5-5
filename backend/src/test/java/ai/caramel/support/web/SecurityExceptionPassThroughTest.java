@@ -9,8 +9,10 @@ import ai.caramel.support.TestSettings;
 import ai.caramel.support.auth.JsonSecurityHandlers;
 import ai.caramel.support.auth.PasswordEncoderConfig;
 import ai.caramel.support.auth.SecurityConfig;
+import ai.caramel.support.config.AuthProperties;
 import ai.caramel.support.config.SupportProperties;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -70,6 +72,12 @@ class SecurityExceptionPassThroughTest {
         @Bean
         Clock clock() {
             return Clock.systemUTC();
+        }
+
+        /** {@link SecurityConfig} builds the absolute-session filter from these settings (002 A-7). */
+        @Bean
+        AuthProperties authProperties() {
+            return new AuthProperties(Duration.ofDays(7));
         }
     }
 

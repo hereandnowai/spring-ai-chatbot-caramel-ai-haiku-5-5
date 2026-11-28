@@ -1,6 +1,8 @@
 package ai.caramel.support.auth;
 
+import ai.caramel.support.config.AuthProperties;
 import jakarta.servlet.http.HttpServletResponse;
+import java.time.Clock;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -12,6 +14,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.CompositeSessionAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
@@ -80,7 +83,9 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http, JsonSecurityHandlers jsonHandlers,
                                             CsrfTokenRepository csrfTokenRepository,
                                             SecurityContextRepository securityContextRepository,
-                                            SessionAuthenticationStrategy sessionAuthenticationStrategy)
+                                            SessionAuthenticationStrategy sessionAuthenticationStrategy,
+                                            AuthProperties authProperties,
+                                            Clock clock)
             throws Exception {
         http
                 .csrf(csrf -> csrf
@@ -103,7 +108,10 @@ public class SecurityConfig {
                         // 204 whether or not a session existed, so sign-out is idempotent (002 contracts).
                         .logoutSuccessHandler((request, response, authentication) ->
                                 response.setStatus(HttpServletResponse.SC_NO_CONTENT)))
-                .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class);
+                .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
+                // After the context is loaded from the session, so an expired session can be cleared (FR-011).
+                .addFilterAfter(new SessionAbsoluteTimeoutFilter(authProperties, clock),
+                        SecurityContextHolderFilter.class);
 
         return http.build();
     }

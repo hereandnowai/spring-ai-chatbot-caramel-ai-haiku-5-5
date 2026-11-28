@@ -35,8 +35,8 @@ class ConversationExpiryTest {
 
         task.expireIdleConversations();
 
-        verify(chatService).clear("idle");
-        verify(chatService, never()).clear("active");
+        verify(chatService).expire("idle");
+        verify(chatService, never()).expire("active");
     }
 
     @Test
@@ -47,6 +47,6 @@ class ConversationExpiryTest {
 
         task.expireIdleConversations();
 
-        verify(chatService, never()).clear("recent");
+        verify(chatService, never()).expire("recent");
     }
 }

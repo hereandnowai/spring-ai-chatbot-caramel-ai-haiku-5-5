@@ -19,8 +19,10 @@ import ai.caramel.support.chat.ChatErrorCode;
 import ai.caramel.support.chat.ChatEvent;
 import ai.caramel.support.chat.ChatFailure;
 import ai.caramel.support.chat.ChatService;
+import ai.caramel.support.config.AuthProperties;
 import ai.caramel.support.config.SupportProperties;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -72,11 +74,17 @@ class ChatControllerStreamTest {
         Clock clock() {
             return Clock.systemUTC();
         }
+
+        /** {@link SecurityConfig} builds the absolute-session filter from these settings (002 A-7). */
+        @Bean
+        AuthProperties authProperties() {
+            return new AuthProperties(Duration.ofDays(7));
+        }
     }
 
     @Test
     void streamsTokensThenDoneAsServerSentEvents() throws Exception {
-        when(chatService.stream(eq(CONVERSATION), eq("hi"))).thenReturn(Flux.just(
+        when(chatService.stream(eq(USER_ID.toString()), eq(CONVERSATION), eq("hi"))).thenReturn(Flux.just(
                 new ChatEvent.Token("Hel"), new ChatEvent.Token("lo"), new ChatEvent.Done()));
 
         String body = streamBody(validRequest("hi"));
@@ -88,7 +96,7 @@ class ChatControllerStreamTest {
 
     @Test
     void thinkingFrameComesBeforeTokenFrame() throws Exception {
-        when(chatService.stream(eq(CONVERSATION), eq("hi"))).thenReturn(Flux.just(
+        when(chatService.stream(eq(USER_ID.toString()), eq(CONVERSATION), eq("hi"))).thenReturn(Flux.just(
                 new ChatEvent.Thinking("abc"), new ChatEvent.Token("x"), new ChatEvent.Done()));
 
         String body = streamBody(validRequest("hi"));
@@ -100,7 +108,7 @@ class ChatControllerStreamTest {
 
     @Test
     void newlinesInTokensAreEncodedInsideTheJsonString() throws Exception {
-        when(chatService.stream(any(), any())).thenReturn(Flux.just(
+        when(chatService.stream(any(), any(), any())).thenReturn(Flux.just(
                 new ChatEvent.Token("line one\nline two"), new ChatEvent.Done()));
 
         String body = streamBody(validRequest("hi"));
@@ -111,7 +119,7 @@ class ChatControllerStreamTest {
 
     @Test
     void failureIsSentAsErrorEventWithFixedMessage() throws Exception {
-        when(chatService.stream(any(), any())).thenReturn(Flux.just(
+        when(chatService.stream(any(), any(), any())).thenReturn(Flux.just(
                 new ChatEvent.Failed(ChatFailure.of(ChatErrorCode.TIMEOUT))));
 
         String body = streamBody(validRequest("hi"));
@@ -122,7 +130,7 @@ class ChatControllerStreamTest {
 
     @Test
     void providerFailureBeforeFirstTokenIsHttp503WithApiError() throws Exception {
-        when(chatService.stream(any(), any())).thenReturn(Flux.just(
+        when(chatService.stream(any(), any(), any())).thenReturn(Flux.just(
                 new ChatEvent.Failed(ChatFailure.of(ChatErrorCode.PROVIDER_UNAVAILABLE))));
 
         MvcResult result = mvc.perform(post("/api/chat")

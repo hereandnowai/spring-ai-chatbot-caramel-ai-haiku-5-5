@@ -9,6 +9,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
@@ -16,6 +17,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -72,6 +74,15 @@ public class AuthController {
     }
 
     /**
+     * The signed-in user, for restoring the page after a reload (002 contracts). The security chain
+     * answers a visitor with the JSON 401 before this method runs. The body is only {@code {id, email}}.
+     */
+    @GetMapping(value = "/me", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AuthenticatedUser> me(@AuthenticationPrincipal AuthenticatedUser user) {
+        return ResponseEntity.ok(user);
+    }
+
+    /**
      * Stores the signed-in user in a new session. The session ID changes first (session fixation),
      * then the context is saved explicitly, because Spring Security 6 and later do not save it for
      * custom sign-in code.
@@ -82,6 +93,8 @@ public class AuthController {
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         sessionAuthenticationStrategy.onAuthentication(authentication, request, response);
+        // Starts the absolute session limit (FR-011). Read by SessionAbsoluteTimeoutFilter.
+        request.getSession().setAttribute(SessionAbsoluteTimeoutFilter.SIGNED_IN_AT, clock.instant());
         CsrfCookieFilter.writeCookie(request);
         securityContextRepository.saveContext(context, request, response);
     }

@@ -12,6 +12,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -75,6 +76,100 @@ class StreamingFlushTest {
         assertThat(done - firstToken)
                 .as("gap between first token and done, in ms (buffered output would be ~0)")
                 .isGreaterThan(500);
+    }
+
+    /**
+     * 002 research A-14 and FR-015: a session that ends in the middle of a reply does not cut that
+     * reply. The test signs out over a second connection at the first token, keeps reading, and checks
+     * that every token and the {@code done} event still arrive. The next chat call is refused with 401.
+     */
+    @Test
+    void signingOutMidReplyDoesNotCutTheStreamAndTheNextCallIsRefused() throws Exception {
+        when(chatModel.stream(any(Prompt.class))).thenReturn(
+                Flux.interval(Duration.ofMillis(400)).take(8).map(i -> chunk("tok" + i)));
+        Session session = signUp();
+
+        Outcome outcome = streamAndSignOutAtFirstToken(session);
+
+        assertThat(outcome.tokens()).as("every token arrives after sign-out")
+                .containsExactly("\"tok0\"", "\"tok1\"", "\"tok2\"", "\"tok3\"",
+                        "\"tok4\"", "\"tok5\"", "\"tok6\"", "\"tok7\"");
+        assertThat(outcome.sawDone()).as("the reply ends with a done event").isTrue();
+        assertThat(postChatStatus(session)).as("the next chat call after sign-out").isEqualTo(401);
+    }
+
+    /** What a streamed reply delivered: each token's JSON data, and whether a done event arrived. */
+    private record Outcome(List<String> tokens, boolean sawDone) {
+    }
+
+    /** Starts a reply, signs out on a second connection at the first token, then reads to the end. */
+    private Outcome streamAndSignOutAtFirstToken(Session session) throws Exception {
+        HttpURLConnection connection = open("POST", "/api/chat");
+        connection.setDoOutput(true);
+        connection.setRequestProperty("Content-Type", "application/json");
+        connection.setRequestProperty("Accept", "text/event-stream");
+        connection.setRequestProperty("Cookie", session.cookieHeader());
+        connection.setRequestProperty("X-XSRF-TOKEN", session.csrfToken());
+        String body = "{\"conversationId\":\"" + CONVERSATION + "\",\"message\":\"hi\"}";
+        try (OutputStream out = connection.getOutputStream()) {
+            out.write(body.getBytes(UTF_8));
+        }
+
+        List<String> tokens = new ArrayList<>();
+        boolean sawDone = false;
+        boolean signedOut = false;
+        String event = null;
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(connection.getInputStream(), UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (line.startsWith("event:")) {
+                    event = line.substring("event:".length()).trim();
+                    if ("done".equals(event)) {
+                        sawDone = true;
+                    }
+                    if ("token".equals(event) && !signedOut) {
+                        assertThat(signOut(session)).as("sign-out during the reply").isEqualTo(204);
+                        signedOut = true;
+                    }
+                } else if (line.startsWith("data:") && "token".equals(event)) {
+                    tokens.add(line.substring("data:".length()).trim());
+                }
+            }
+        } finally {
+            connection.disconnect();
+        }
+        assertThat(signedOut).as("the reply produced a first token before the end").isTrue();
+        return new Outcome(tokens, sawDone);
+    }
+
+    /** Ends the session with the same cookies and CSRF header a browser would send. Returns the status. */
+    private int signOut(Session session) throws Exception {
+        HttpURLConnection logout = open("POST", "/api/auth/logout");
+        logout.setDoOutput(true);
+        logout.setRequestProperty("Cookie", session.cookieHeader());
+        logout.setRequestProperty("X-XSRF-TOKEN", session.csrfToken());
+        logout.getOutputStream().close();
+        int status = logout.getResponseCode();
+        logout.disconnect();
+        return status;
+    }
+
+    /** The status of a chat call with the given session. The body is not read. */
+    private int postChatStatus(Session session) throws Exception {
+        HttpURLConnection connection = open("POST", "/api/chat");
+        connection.setDoOutput(true);
+        connection.setRequestProperty("Content-Type", "application/json");
+        connection.setRequestProperty("Accept", "text/event-stream");
+        connection.setRequestProperty("Cookie", session.cookieHeader());
+        connection.setRequestProperty("X-XSRF-TOKEN", session.csrfToken());
+        String body = "{\"conversationId\":\"" + CONVERSATION + "\",\"message\":\"again\"}";
+        try (OutputStream out = connection.getOutputStream()) {
+            out.write(body.getBytes(UTF_8));
+        }
+        int status = connection.getResponseCode();
+        connection.disconnect();
+        return status;
     }
 
     /**

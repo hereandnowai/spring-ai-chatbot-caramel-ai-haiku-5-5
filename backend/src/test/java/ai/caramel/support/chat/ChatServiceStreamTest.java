@@ -28,6 +28,9 @@ import reactor.test.StepVerifier;
  * error mapping. Uses no network and no key.
  */
 class ChatServiceStreamTest {
+    /** The signed-in user every call in this test belongs to (002 research A-10). */
+    private static final String USER_A = "11111111-1111-1111-1111-111111111111";
+
 
     private static final String CONVERSATION = "11111111-1111-4111-8111-111111111111";
 
@@ -52,7 +55,7 @@ class ChatServiceStreamTest {
         when(chatModel.stream(any(Prompt.class))).thenReturn(Flux.just(
                 chunk("Hel"), chunk("lo"), chunk("!")));
 
-        StepVerifier.create(service.stream(CONVERSATION, "hi"))
+        StepVerifier.create(service.stream(USER_A, CONVERSATION, "hi"))
                 .expectNext(new ChatEvent.Token("Hel"))
                 .expectNext(new ChatEvent.Token("lo"))
                 .expectNext(new ChatEvent.Token("!"))
@@ -65,7 +68,7 @@ class ChatServiceStreamTest {
         Sinks.Many<ChatResponse> model = Sinks.many().unicast().onBackpressureBuffer();
         when(chatModel.stream(any(Prompt.class))).thenReturn(model.asFlux());
 
-        StepVerifier.create(service.stream(CONVERSATION, "hi"))
+        StepVerifier.create(service.stream(USER_A, CONVERSATION, "hi"))
                 .then(() -> model.tryEmitNext(chunk("first")))
                 .expectNext(new ChatEvent.Token("first"))
                 .then(() -> model.tryEmitNext(chunk("second")))
@@ -80,7 +83,7 @@ class ChatServiceStreamTest {
         when(chatModel.stream(any(Prompt.class))).thenReturn(
                 Flux.error(new IOException("connection to internal-host:443 refused")));
 
-        StepVerifier.create(service.stream(CONVERSATION, "hi"))
+        StepVerifier.create(service.stream(USER_A, CONVERSATION, "hi"))
                 .assertNext(event -> {
                     ChatEvent.Failed failed = (ChatEvent.Failed) event;
                     assertCode(failed, ChatErrorCode.PROVIDER_UNAVAILABLE);

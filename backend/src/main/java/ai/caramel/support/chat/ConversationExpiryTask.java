@@ -35,7 +35,7 @@ public class ConversationExpiryTask {
     public void expireIdleConversations() {
         Instant cutoff = clock.instant().minus(idleTtl);
         for (String conversationId : conversations.idleBefore(cutoff)) {
-            chatService.clear(conversationId);
+            chatService.expire(conversationId);
         }
     }
 }
