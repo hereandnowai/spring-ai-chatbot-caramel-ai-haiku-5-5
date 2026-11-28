@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import ai.caramel.support.TestcontainersConfiguration;
 import java.util.List;
 import java.util.UUID;
+import ai.caramel.support.AuthTestSupport;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -39,6 +40,8 @@ import reactor.core.publisher.Flux;
 @Import(TestcontainersConfiguration.class)
 class ClearConversationTest {
 
+    private static final UUID USER_ID = UUID.fromString("22222222-2222-4222-8222-222222222222");
+
     @Autowired
     private MockMvc mvc;
 
@@ -53,6 +56,7 @@ class ClearConversationTest {
         String conversation = UUID.randomUUID().toString();
         stubReply("earlier answer");
         MvcResult started = mvc.perform(post("/api/chat")
+                        .with(AuthTestSupport.signedIn(USER_ID, "user@example.com"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(turn(conversation, "an earlier question")))
                 .andExpect(request().asyncStarted())
@@ -61,19 +65,25 @@ class ClearConversationTest {
         mvc.perform(asyncDispatch(started)).andExpect(status().isOk());
         assertThat(chatMemory.get(conversation)).isNotEmpty();
 
-        mvc.perform(delete("/api/chat/" + conversation)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/chat/" + conversation)
+                        .with(AuthTestSupport.signedIn(USER_ID, "user@example.com")))
+                .andExpect(status().isNoContent());
 
         assertThat(chatMemory.get(conversation)).isEmpty();
     }
 
     @Test
     void clearingAnUnknownConversationReturns204() throws Exception {
-        mvc.perform(delete("/api/chat/" + UUID.randomUUID())).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/chat/" + UUID.randomUUID())
+                        .with(AuthTestSupport.signedIn(USER_ID, "user@example.com")))
+                .andExpect(status().isNoContent());
     }
 
     @Test
     void malformedConversationIdReturns400() throws Exception {
-        mvc.perform(delete("/api/chat/not-a-uuid")).andExpect(status().isBadRequest());
+        mvc.perform(delete("/api/chat/not-a-uuid")
+                        .with(AuthTestSupport.signedIn(USER_ID, "user@example.com")))
+                .andExpect(status().isBadRequest());
     }
 
     private void stubReply(String text) {

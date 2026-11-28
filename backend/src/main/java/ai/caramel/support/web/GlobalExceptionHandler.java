@@ -10,6 +10,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -44,6 +46,16 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.CONFLICT, ChatErrorCode.CONVERSATION_BUSY);
     }
 
+    /**
+     * Security failures are not application failures. Re-throwing lets Spring Security answer them
+     * with the JSON handlers (401 or 403). Without this rule the catch-all below would turn them
+     * into a 500 (002 research A-13).
+     */
+    @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
+    void rethrowSecurityFailure(RuntimeException ex) {
+        throw ex;
+    }
+
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiError> unexpected(Exception ex) {
         log.warn("Unhandled request failure: {}", ex.getClass().getSimpleName());
@@ -63,6 +75,11 @@ public class GlobalExceptionHandler {
             case PROVIDER_UNAVAILABLE, PROVIDER_RATE_LIMITED -> HttpStatus.SERVICE_UNAVAILABLE;
             case TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
             case INTERNAL_ERROR -> HttpStatus.INTERNAL_SERVER_ERROR;
+            case UNAUTHENTICATED, INVALID_CREDENTIALS -> HttpStatus.UNAUTHORIZED;
+            case CSRF_INVALID -> HttpStatus.FORBIDDEN;
+            case CONVERSATION_NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case EMAIL_UNAVAILABLE -> HttpStatus.CONFLICT;
+            case WEAK_PASSWORD -> HttpStatus.BAD_REQUEST;
         };
     }
 

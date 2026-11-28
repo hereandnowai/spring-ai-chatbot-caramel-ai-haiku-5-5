@@ -27,7 +27,27 @@ public enum ChatErrorCode {
             true),
     INTERNAL_ERROR(
             "Something went wrong. Please try again.",
-            true);
+            true),
+
+    // Authentication codes (002 contracts/chat-api-auth-changes.md). None is retryable as sent.
+    UNAUTHENTICATED(
+            "Your session has expired. Please sign in again.",
+            false),
+    CSRF_INVALID(
+            "Something went wrong with your request. Please try again.",
+            false),
+    CONVERSATION_NOT_FOUND(
+            "This conversation is no longer available. Please start a new chat.",
+            false),
+    INVALID_CREDENTIALS(
+            "Email or password is incorrect.",
+            false),
+    EMAIL_UNAVAILABLE(
+            "This email address can't be used. Sign in, or contact support if you need help with your password.",
+            false),
+    WEAK_PASSWORD(
+            "Choose a password of 12 to 128 characters that isn't a common password.",
+            false);
 
     private final String userMessage;
     private final boolean retryable;

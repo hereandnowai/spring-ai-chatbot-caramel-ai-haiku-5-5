@@ -6,13 +6,20 @@ export type ChatErrorCode =
   | 'PROVIDER_UNAVAILABLE'
   | 'PROVIDER_RATE_LIMITED'
   | 'TIMEOUT'
-  | 'INTERNAL_ERROR';
+  | 'INTERNAL_ERROR'
+  | 'UNAUTHENTICATED'
+  | 'CSRF_INVALID'
+  | 'CONVERSATION_NOT_FOUND'
+  | 'INVALID_CREDENTIALS'
+  | 'EMAIL_UNAVAILABLE'
+  | 'WEAK_PASSWORD';
 
-/** JSON body for failures that happen before a stream starts. */
+/** JSON body for failures that happen before a stream starts. `field` is set only by auth validation. */
 export interface ApiError {
   code: ChatErrorCode;
   message: string;
   retryAfterSeconds?: number;
+  field?: 'email' | 'password';
 }
 
 /** Events decoded from the SSE stream (contracts/sse-events.md). */

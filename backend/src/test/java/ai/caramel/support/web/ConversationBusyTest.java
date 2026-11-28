@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ai.caramel.support.AuthTestSupport;
 import ai.caramel.support.TestcontainersConfiguration;
 import java.util.List;
 import java.util.UUID;
@@ -37,6 +38,8 @@ import reactor.core.publisher.Sinks;
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class ConversationBusyTest {
+
+    private static final UUID USER_ID = UUID.fromString("22222222-2222-4222-8222-222222222222");
 
     @Autowired
     private MockMvc mvc;
@@ -78,6 +81,7 @@ class ConversationBusyTest {
 
     private static org.springframework.test.web.servlet.RequestBuilder turn(String conversation, String message) {
         return post("/api/chat")
+                .with(AuthTestSupport.signedIn(USER_ID, "user@example.com"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"conversationId\":\"" + conversation + "\",\"message\":\"" + message + "\"}");
     }

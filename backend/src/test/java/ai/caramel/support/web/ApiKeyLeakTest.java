@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import ai.caramel.support.AuthTestSupport;
 import ai.caramel.support.TestcontainersConfiguration;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -47,6 +48,9 @@ class ApiKeyLeakTest {
 
     static final String CANARY = "CANARY-KEY-do-not-leak-98765";
 
+    /** The signed-in user for every request, so the chat and clear calls reach the code under test. */
+    private static final UUID USER_ID = UUID.fromString("22222222-2222-4222-8222-222222222222");
+
     @Autowired
     private MockMvc mvc;
 
@@ -64,10 +68,11 @@ class ApiKeyLeakTest {
         List<String> seen = new ArrayList<>();
         seen.add(record(mvc.perform(turn(conversation, "a question")).andReturn()));
         seen.add(record(mvc.perform(post("/api/chat")
+                        .with(signedIn())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{not json")).andReturn()));
-        seen.add(record(mvc.perform(delete("/api/chat/not-a-uuid")).andReturn()));
-        seen.add(record(mvc.perform(delete("/api/chat/" + conversation)).andReturn()));
+        seen.add(record(mvc.perform(delete("/api/chat/not-a-uuid").with(signedIn())).andReturn()));
+        seen.add(record(mvc.perform(delete("/api/chat/" + conversation).with(signedIn())).andReturn()));
         for (int i = 0; i < 25; i++) {
             seen.add(record(mvc.perform(turn(conversation, "burst " + i)).andReturn()));
         }
@@ -139,8 +144,13 @@ class ApiKeyLeakTest {
 
     private static MockHttpServletRequestBuilder turn(String conversation, String message) {
         return post("/api/chat")
+                .with(signedIn())
                 .contentType(MediaType.APPLICATION_JSON)
                 .accept(MediaType.TEXT_EVENT_STREAM)
                 .content("{\"conversationId\":\"" + conversation + "\",\"message\":\"" + message + "\"}");
+    }
+
+    private static RequestPostProcessor signedIn() {
+        return AuthTestSupport.signedIn(USER_ID, "user@example.com");
     }
 }

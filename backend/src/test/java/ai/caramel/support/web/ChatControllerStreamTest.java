@@ -10,37 +10,50 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ai.caramel.support.AuthTestSupport;
 import ai.caramel.support.TestSettings;
+import ai.caramel.support.auth.JsonSecurityHandlers;
+import ai.caramel.support.auth.SecurityConfig;
 import ai.caramel.support.chat.ChatErrorCode;
 import ai.caramel.support.chat.ChatEvent;
 import ai.caramel.support.chat.ChatFailure;
 import ai.caramel.support.chat.ChatService;
 import ai.caramel.support.config.SupportProperties;
 import java.time.Clock;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import reactor.core.publisher.Flux;
 
 /**
- * SSE framing and request validation for {@code POST /api/chat}, with the service stubbed.
+ * SSE framing and request validation for {@code POST /api/chat}, with the service stubbed. Requests
+ * are signed in, because the chat endpoint requires a session (002 contracts).
  */
 @WebMvcTest(ChatController.class)
+@Import({SecurityConfig.class, JsonSecurityHandlers.class})
 class ChatControllerStreamTest {
 
     private static final String CONVERSATION = "11111111-1111-4111-8111-111111111111";
+    private static final UUID USER_ID = UUID.fromString("22222222-2222-4222-8222-222222222222");
 
     @Autowired
     private MockMvc mvc;
 
     @MockitoBean
     private ChatService chatService;
+
+    /** The security chain loads accounts through this bean. The tests sign in without it. */
+    @MockitoBean
+    private UserDetailsService userDetailsService;
 
     /**
      * {@code @WebMvcTest} includes servlet filters, so {@link RateLimitFilter} is created here and
@@ -112,6 +125,7 @@ class ChatControllerStreamTest {
                 new ChatEvent.Failed(ChatFailure.of(ChatErrorCode.PROVIDER_UNAVAILABLE))));
 
         MvcResult result = mvc.perform(post("/api/chat")
+                        .with(AuthTestSupport.signedIn(USER_ID, "user@example.com"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .accept(MediaType.TEXT_EVENT_STREAM)
                         .content(validRequest("hi")))
@@ -128,6 +142,7 @@ class ChatControllerStreamTest {
     @Test
     void rejectsMalformedConversationIdWith400() throws Exception {
         mvc.perform(post("/api/chat")
+                        .with(AuthTestSupport.signedIn(USER_ID, "user@example.com"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .accept(MediaType.TEXT_EVENT_STREAM) // as the real client sends it
                         .content("{\"conversationId\":\"not-a-uuid\",\"message\":\"hi\"}"))
@@ -138,6 +153,7 @@ class ChatControllerStreamTest {
     @Test
     void rejectsBlankMessageWith400() throws Exception {
         mvc.perform(post("/api/chat")
+                        .with(AuthTestSupport.signedIn(USER_ID, "user@example.com"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .accept(MediaType.TEXT_EVENT_STREAM) // as the real client sends it
                         .content(validRequest("   ")))
@@ -148,6 +164,7 @@ class ChatControllerStreamTest {
     void rejectsMessageLongerThan4000CharactersWith400() throws Exception {
         String tooLong = "a".repeat(4001);
         mvc.perform(post("/api/chat")
+                        .with(AuthTestSupport.signedIn(USER_ID, "user@example.com"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .accept(MediaType.TEXT_EVENT_STREAM) // as the real client sends it
                         .content(validRequest(tooLong)))
@@ -156,6 +173,7 @@ class ChatControllerStreamTest {
 
     private String streamBody(String json) throws Exception {
         MvcResult started = mvc.perform(post("/api/chat")
+                        .with(AuthTestSupport.signedIn(USER_ID, "user@example.com"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .accept(MediaType.TEXT_EVENT_STREAM)
                         .content(json))

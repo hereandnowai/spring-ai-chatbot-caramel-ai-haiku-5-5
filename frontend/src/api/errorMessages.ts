@@ -13,4 +13,11 @@ export const FALLBACK_MESSAGES: Record<ChatErrorCode, string> = {
   PROVIDER_RATE_LIMITED: 'The assistant is busy right now. Please try again shortly.',
   TIMEOUT: 'The reply took too long. Please try again.',
   INTERNAL_ERROR: 'Something went wrong. Please try again.',
+  UNAUTHENTICATED: 'Your session has expired. Please sign in again.',
+  CSRF_INVALID: 'Something went wrong with your request. Please try again.',
+  CONVERSATION_NOT_FOUND: 'This conversation is no longer available. Please start a new chat.',
+  INVALID_CREDENTIALS: 'Email or password is incorrect.',
+  EMAIL_UNAVAILABLE:
+    "This email address can't be used. Sign in, or contact support if you need help with your password.",
+  WEAK_PASSWORD: "Choose a password of 12 to 128 characters that isn't a common password.",
 };
