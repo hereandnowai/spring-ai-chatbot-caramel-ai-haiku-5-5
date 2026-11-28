@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import ai.caramel.support.AuthTestSupport;
 import ai.caramel.support.TestSettings;
 import ai.caramel.support.auth.JsonSecurityHandlers;
+import ai.caramel.support.auth.PasswordEncoderConfig;
 import ai.caramel.support.auth.SecurityConfig;
 import ai.caramel.support.config.SupportProperties;
 import java.time.Clock;
@@ -33,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 @WebMvcTest(controllers = SecurityExceptionPassThroughTest.Probe.class)
 @Import({
         SecurityConfig.class,
+        PasswordEncoderConfig.class,
         JsonSecurityHandlers.class,
         GlobalExceptionHandler.class,
         SecurityExceptionPassThroughTest.Probe.class

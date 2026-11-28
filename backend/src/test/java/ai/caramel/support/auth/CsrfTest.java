@@ -27,8 +27,16 @@ import org.springframework.test.web.servlet.MvcResult;
  * 002 research A-5 and the chat contract: state-changing calls need an {@code X-XSRF-TOKEN} header
  * that matches the {@code XSRF-TOKEN} cookie. A missing or wrong token is {@code 403 CSRF_INVALID},
  * checked before authorization. An unauthenticated visitor still receives the cookie.
+ *
+ * <p>Isolation: MockMvc's {@code csrf()} post-processor replaces the repository on the shared
+ * {@code CsrfFilter} of a cached context, and other classes that call {@code csrf()} would leave that
+ * change behind. The extra property below gives this class a context of its own, so the cookie
+ * behavior under test is the real one whatever the test order. It does not use
+ * {@code @DirtiesContext}, which would stop the shared PostgreSQL container for later classes.
  */
-@SpringBootTest(properties = "spring.ai.google.genai.api-key=test-key-not-real")
+@SpringBootTest(properties = {
+        "spring.ai.google.genai.api-key=test-key-not-real",
+        "spring.application.name=caramel-csrf-test"})
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class CsrfTest {

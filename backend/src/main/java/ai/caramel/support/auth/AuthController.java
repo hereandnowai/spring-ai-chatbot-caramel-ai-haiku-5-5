@@ -60,6 +60,17 @@ public class AuthController {
         return ResponseEntity.status(HttpStatus.CREATED).body(user);
     }
 
+    /** Signs in an existing account. Failures come back from {@link AuthService#login} as {@link AuthFailureException}. */
+    @PostMapping(value = "/login", consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<AuthenticatedUser> login(@RequestBody AuthRequest request,
+                                            HttpServletRequest httpRequest,
+                                            HttpServletResponse httpResponse) {
+        AuthenticatedUser user = authService.login(request.email(), request.password());
+        startSession(user, httpRequest, httpResponse);
+        return ResponseEntity.ok(user);
+    }
+
     /**
      * Stores the signed-in user in a new session. The session ID changes first (session fixation),
      * then the context is saved explicitly, because Spring Security 6 and later do not save it for

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthError, me, register } from '../../src/auth/authClient';
+import { AuthError, login, logout, me, register } from '../../src/auth/authClient';
 
 /** A JSON response with the given status, as the backend sends it. */
 function jsonResponse(status: number, body?: unknown): Response {
@@ -81,5 +81,46 @@ describe('authClient', () => {
     );
 
     await expect(me()).resolves.toBeNull();
+  });
+
+  it('login POSTs JSON to /api/auth/login with the CSRF header and resolves to the user', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { id: 'u-1', email: 'ana@example.com' }));
+
+    await expect(login('ana@example.com', 'correct-horse-battery-staple-42')).resolves.toEqual({
+      id: 'u-1',
+      email: 'ana@example.com',
+    });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/auth/login');
+    expect(init.method).toBe('POST');
+    expect(new Headers(init.headers).get('X-XSRF-TOKEN')).toBe('test-token-123');
+    expect(JSON.parse(init.body as string)).toEqual({
+      email: 'ana@example.com',
+      password: 'correct-horse-battery-staple-42',
+    });
+  });
+
+  it('login rejects a 401 with an AuthError carrying INVALID_CREDENTIALS, not a session expiry', async () => {
+    const message = 'Email or password is incorrect.';
+    fetchMock.mockResolvedValue(jsonResponse(401, { code: 'INVALID_CREDENTIALS', message }));
+
+    const error = await login('ana@example.com', 'wrong-password-value').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(AuthError);
+    expect((error as AuthError).code).toBe('INVALID_CREDENTIALS');
+    expect((error as AuthError).message).toBe(message);
+    expect((error as AuthError).name).toBe('AuthError');
+  });
+
+  it('logout POSTs to /api/auth/logout with the CSRF header and resolves on 204', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+
+    await expect(logout()).resolves.toBeUndefined();
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/auth/logout');
+    expect(init.method).toBe('POST');
+    expect(new Headers(init.headers).get('X-XSRF-TOKEN')).toBe('test-token-123');
   });
 });

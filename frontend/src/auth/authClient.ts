@@ -69,6 +69,41 @@ export async function register(email: string, password: string): Promise<AuthUse
 }
 
 /**
+ * Signs in an existing account. A wrong password and an unknown email both reject with
+ * `INVALID_CREDENTIALS` and the same message (FR-008). That is not a session expiry, so the form shows
+ * the message instead of ending the session.
+ */
+export async function login(email: string, password: string): Promise<AuthUser> {
+  const response = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...csrfHeaders(),
+    },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!response.ok) {
+    throw new AuthError(await readApiError(response));
+  }
+  return (await response.json()) as AuthUser;
+}
+
+/**
+ * Ends the server-side session. Resolves on 204, which the server sends whether or not a session
+ * existed. Rejects with an {@link AuthError} if the request itself fails.
+ */
+export async function logout(): Promise<void> {
+  const response = await fetch('/api/auth/logout', {
+    method: 'POST',
+    headers: { Accept: 'application/json', ...csrfHeaders() },
+  });
+  if (!response.ok) {
+    throw new AuthError(await readApiError(response));
+  }
+}
+
+/**
  * The signed-in user, or null for a visitor. Used to restore the session after a page reload. It
  * also sets the CSRF cookie, so a visitor's first call is this one.
  */

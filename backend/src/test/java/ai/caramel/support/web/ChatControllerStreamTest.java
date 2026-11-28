@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import ai.caramel.support.AuthTestSupport;
 import ai.caramel.support.TestSettings;
 import ai.caramel.support.auth.JsonSecurityHandlers;
+import ai.caramel.support.auth.PasswordEncoderConfig;
 import ai.caramel.support.auth.SecurityConfig;
 import ai.caramel.support.chat.ChatErrorCode;
 import ai.caramel.support.chat.ChatEvent;
@@ -39,7 +40,7 @@ import reactor.core.publisher.Flux;
  * are signed in, because the chat endpoint requires a session (002 contracts).
  */
 @WebMvcTest(ChatController.class)
-@Import({SecurityConfig.class, JsonSecurityHandlers.class})
+@Import({SecurityConfig.class, JsonSecurityHandlers.class, PasswordEncoderConfig.class})
 class ChatControllerStreamTest {
 
     private static final String CONVERSATION = "11111111-1111-4111-8111-111111111111";
