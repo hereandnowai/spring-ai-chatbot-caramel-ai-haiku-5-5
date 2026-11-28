@@ -1,9 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { MAX_MESSAGE_CHARS } from '../hooks/useChat';
 
 interface Props {
   disabled: boolean;
+  /**
+   * Unsent text to put back in the box, such as a message the session ended before (002 FR-015).
+   * Each change to a non-null value replaces the text. Null leaves the box alone.
+   */
+  draft?: string | null;
   onSend: (text: string) => void;
 }
 
@@ -11,9 +16,15 @@ interface Props {
  * The message input. It is disabled while a reply streams (spec edge case) and blocks empty and
  * over-long messages with a reason (spec FR-020).
  */
-export function Composer({ disabled, onSend }: Props) {
+export function Composer({ disabled, draft = null, onSend }: Props) {
   const [text, setText] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (draft !== null) {
+      setText(draft);
+    }
+  }, [draft]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -23,8 +23,23 @@ describe('App', () => {
     render(<App />);
 
     expect(screen.getByRole('status')).toHaveTextContent('Checking your session');
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByRole('heading', { name: 'Create your account' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Caramel AI tech support chat' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the busy indicator up while the session check is still pending', async () => {
+    let resolveMe: (value: null) => void = () => {};
+    vi.mocked(authClient.me).mockReturnValue(new Promise<null>((resolve) => (resolveMe = resolve)));
+
+    render(<App />);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(screen.getByRole('status')).toHaveTextContent('Checking your session');
+    expect(screen.queryByRole('heading', { name: 'Sign in to your account' })).not.toBeInTheDocument();
+
+    resolveMe(null);
+    expect(await screen.findByRole('heading', { name: 'Sign in to your account' })).toBeInTheDocument();
   });
 
   it('shows the sign-in form by default when there is no session', async () => {

@@ -1,4 +1,4 @@
-import { csrfHeaders } from '../auth/authClient';
+import { csrfHeaders, me, SessionExpiredError } from '../auth/authClient';
 import type { ApiError, ChatErrorCode, ChatEvent } from '../types/chat';
 import { FALLBACK_MESSAGES } from './errorMessages';
 import { SseParser } from './sseParser';
@@ -34,18 +34,20 @@ export interface StreamChatArgs {
  * (spec FR-017).
  */
 export async function streamChat({ conversationId, message, signal, onEvent }: StreamChatArgs): Promise<void> {
-  const response = await fetch('/api/chat', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'text/event-stream',
-      ...csrfHeaders(),
-    },
-    body: JSON.stringify({ conversationId, message }),
-    signal,
-  });
+  const request = { conversationId, message, signal };
+  let response = await postChat(request);
+
+  // A stale CSRF token gets 403 CSRF_INVALID before anything streams. Refresh the cookie through
+  // me(), then retry once (002 contracts/chat-api-auth-changes.md). A second failure is final.
+  if (response.status === 403 && (await readApiError(response.clone())).code === 'CSRF_INVALID') {
+    await me().catch(() => null);
+    response = await postChat(request);
+  }
 
   if (!response.ok) {
+    if (response.status === 401) {
+      throw new SessionExpiredError();
+    }
     throw new ChatApiError(await readApiError(response));
   }
   if (!response.body) {
@@ -71,6 +73,20 @@ export async function streamChat({ conversationId, message, signal, onEvent }: S
       onEvent(event);
     }
   }
+}
+
+/** One POST to /api/chat. The CSRF header is read fresh on each call, so a retry sends the new token. */
+function postChat({ conversationId, message, signal }: Pick<StreamChatArgs, 'conversationId' | 'message' | 'signal'>) {
+  return fetch('/api/chat', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+      ...csrfHeaders(),
+    },
+    body: JSON.stringify({ conversationId, message }),
+    signal,
+  });
 }
 
 /** Removes the conversation's memory on the server (New chat, FR-013). Callers ignore failures. */

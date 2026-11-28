@@ -1,6 +1,7 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChatApiError, clearConversation, streamChat } from '../api/chatClient';
 import { FALLBACK_MESSAGES } from '../api/errorMessages';
+import { SessionExpiredError } from '../auth/authClient';
 import type { ChatFailure, ChatMessage } from '../types/chat';
 
 /** Spec FR-020. The composer enforces the same limit; this guards the hook too. */
@@ -14,11 +15,17 @@ export type ChatPhase = 'idle' | 'sending' | 'streaming';
  * The conversation id is kept only in memory, so a page reload starts a new conversation
  * (data-model.md; no persistence, Constitution I). New chat replaces it.
  */
-export function useChat() {
+export function useChat(userId: string | null = null) {
   // crypto.randomUUID needs a secure context (https or localhost).
   const [conversationId, setConversationId] = useState<string>(() => crypto.randomUUID());
+  // The account the transcript belongs to. A different account starts over (002 A-18).
+  const owner = useRef(userId);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [phase, setPhase] = useState<ChatPhase>('idle');
+  // The session ended during a chat. The transcript stays, the sign-in prompt shows, and `draft`
+  // holds the unsent text for the composer (002 FR-015).
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const [draft, setDraft] = useState<string | null>(null);
   // Holds the in-flight request. Its presence also blocks a second send or retry synchronously.
   const inFlight = useRef<AbortController | null>(null);
 
@@ -80,7 +87,15 @@ export function useChat() {
           fail({ code: 'INTERNAL_ERROR', message: FALLBACK_MESSAGES.INTERNAL_ERROR }, false);
         }
       } catch (err) {
-        fail(controller.signal.aborted ? undefined : failureFrom(err), controller.signal.aborted);
+        if (err instanceof SessionExpiredError && !controller.signal.aborted) {
+          // The reply stays retryable (A-18). The text goes back to the composer so it can be sent
+          // again after signing in.
+          fail({ code: 'UNAUTHENTICATED', message: FALLBACK_MESSAGES.UNAUTHENTICATED }, false);
+          setDraft(text);
+          setSessionExpired(true);
+        } else {
+          fail(controller.signal.aborted ? undefined : failureFrom(err), controller.signal.aborted);
+        }
       } finally {
         // Only the stream that still owns the in-flight slot may release it. A stream stopped by
         // New chat must not clear a newer send's slot.
@@ -101,6 +116,7 @@ export function useChat() {
       }
 
       const assistantId = crypto.randomUUID();
+      setDraft(null);
       setMessages((prev) => [
         ...prev,
         { id: crypto.randomUUID(), role: 'user', content: text, status: 'complete' },
@@ -158,9 +174,32 @@ export function useChat() {
     setConversationId(crypto.randomUUID());
     setMessages([]);
     setPhase('idle');
+    setSessionExpired(false);
+    setDraft(null);
   }, [conversationId]);
 
-  return { conversationId, messages, phase, send, retry, reset };
+  /** Called after a successful sign-in as the same account: the chat is usable again (A-18). */
+  const resumeSession = useCallback(() => setSessionExpired(false), []);
+
+  /**
+   * A different account signed in, for example from the expired-session dialog. The old transcript
+   * and conversation belong to the previous account, so both are dropped. The unsent text stays as
+   * `draft`, so the new account can send it. The same account keeps everything (002 A-18).
+   */
+  useEffect(() => {
+    if (owner.current === userId) {
+      return;
+    }
+    owner.current = userId;
+    inFlight.current?.abort();
+    inFlight.current = null;
+    setConversationId(crypto.randomUUID());
+    setMessages([]);
+    setPhase('idle');
+    setSessionExpired(false);
+  }, [userId]);
+
+  return { conversationId, messages, phase, send, retry, reset, sessionExpired, draft, resumeSession };
 }
 
 /** Adds answer text. The first answer token ends the thinking state (data-model.md section 2.3). */

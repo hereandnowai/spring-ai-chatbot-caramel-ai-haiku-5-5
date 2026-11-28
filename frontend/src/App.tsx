@@ -34,7 +34,7 @@ function AuthGate() {
   if (status === 'loading') {
     return (
       <main className="auth-screen">
-        <p className="auth-busy" role="status">
+        <p className="auth-busy" role="status" aria-busy="true">
           Checking your session
         </p>
       </main>

@@ -25,6 +25,18 @@ export class AuthError extends Error {
   }
 }
 
+/**
+ * A chat call got `401`: the session has ended (idle limit, absolute limit, or sign-out in another
+ * tab). The text is not an error to show; the chat keeps the draft and asks the user to sign in
+ * again (002 FR-015).
+ */
+export class SessionExpiredError extends Error {
+  constructor() {
+    super('Your session has expired. Please sign in again.');
+    this.name = 'SessionExpiredError';
+  }
+}
+
 const CSRF_COOKIE = 'XSRF-TOKEN';
 const CSRF_HEADER = 'X-XSRF-TOKEN';
 

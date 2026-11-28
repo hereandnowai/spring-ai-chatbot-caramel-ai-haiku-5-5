@@ -5,8 +5,11 @@ import { AuthError } from '../auth/authClient';
 interface Props {
   /** Resolves when the browser is signed in. Rejects with an AuthError carrying the server message. */
   onSubmit: (email: string, password: string) => Promise<void>;
-  /** Shows the sign-up form. The customer can create an account from here. */
-  onSwitchToSignUp: () => void;
+  /**
+   * Shows the sign-up form. Omitted where a sign-up link makes no sense, such as the expired-session
+   * dialog, where the customer already has an account.
+   */
+  onSwitchToSignUp?: () => void;
 }
 
 const GENERIC_FAILURE = 'Something went wrong. Please try again.';
@@ -81,12 +84,14 @@ export function SignInForm({ onSubmit, onSwitchToSignUp }: Props) {
         </div>
       </form>
 
-      <p className="auth-switch">
-        New here?{' '}
-        <button type="button" className="auth-switch__button" onClick={onSwitchToSignUp}>
-          Create account
-        </button>
-      </p>
+      {onSwitchToSignUp !== undefined && (
+        <p className="auth-switch">
+          New here?{' '}
+          <button type="button" className="auth-switch__button" onClick={onSwitchToSignUp}>
+            Create account
+          </button>
+        </p>
+      )}
     </section>
   );
 }
