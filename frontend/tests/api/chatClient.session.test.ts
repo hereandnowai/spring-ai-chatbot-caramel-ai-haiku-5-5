@@ -98,4 +98,21 @@ describe('chatClient session handling (002 A-18, FR-015)', () => {
     expect(fetchMock.mock.calls.filter(([url]) => url === '/api/auth/me')).toHaveLength(1);
     expect(fetchMock.mock.calls.filter(([url]) => url === '/api/chat')).toHaveLength(2);
   });
+
+  it('a 404 CONVERSATION_NOT_FOUND from POST /api/chat rejects with that code (002 User Story 4)', async () => {
+    const fetchMock = scriptedFetch({
+      'POST /api/chat': [
+        () => json(404, { code: 'CONVERSATION_NOT_FOUND', message: 'This conversation is no longer available. Please start a new chat.' }),
+      ],
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const failure = await streamChat({ conversationId: CONVERSATION, message: 'hi', onEvent: () => {} }).catch(
+      (error: unknown) => error,
+    );
+
+    expect(failure).toBeInstanceOf(ChatApiError);
+    expect((failure as ChatApiError).code).toBe('CONVERSATION_NOT_FOUND');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

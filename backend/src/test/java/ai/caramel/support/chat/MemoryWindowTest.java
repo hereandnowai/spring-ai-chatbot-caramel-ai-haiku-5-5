@@ -71,7 +71,7 @@ class MemoryWindowTest {
         String conversation = UUID.randomUUID().toString();
         for (int turn = 1; turn <= 3; turn++) {
             chatService.stream(USER_A, conversation, "question " + turn).blockLast();
-            assertThat(chatMemory.get(conversation)).hasSize(2 * turn);
+            assertThat(chatMemory.get(ChatService.memoryKeyFor(USER_A, conversation))).hasSize(2 * turn);
         }
     }
 
@@ -89,7 +89,7 @@ class MemoryWindowTest {
     }
 
     private List<String> texts(String conversation) {
-        return chatMemory.get(conversation).stream().map(Message::getText).toList();
+        return chatMemory.get(ChatService.memoryKeyFor(USER_A, conversation)).stream().map(Message::getText).toList();
     }
 
     private static ChatResponse chunk(String text) {

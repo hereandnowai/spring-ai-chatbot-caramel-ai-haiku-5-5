@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearConversation, streamChat } from '../../src/api/chatClient';
 import { useChat } from '../../src/hooks/useChat';
 
@@ -74,5 +74,75 @@ describe('useChat.reset (New chat)', () => {
     expect(capturedSignal?.aborted).toBe(true);
     await waitFor(() => expect(result.current.phase).toBe('idle'));
     expect(result.current.messages).toHaveLength(0);
+  });
+});
+
+/**
+ * New chat on the wire (002 User Story 4). These tests use the real clearConversation and stub
+ * fetch, so they check the DELETE request itself: its method, path, and CSRF header.
+ */
+describe('useChat.reset (New chat) sends DELETE with the CSRF header (002 User Story 4)', () => {
+  beforeEach(async () => {
+    const actual = await vi.importActual<typeof import('../../src/api/chatClient')>('../../src/api/chatClient');
+    vi.mocked(clearConversation).mockReset();
+    vi.mocked(clearConversation).mockImplementation(actual.clearConversation);
+    vi.mocked(streamChat).mockReset();
+    vi.mocked(streamChat).mockImplementation(async ({ onEvent }) => {
+      onEvent({ type: 'token', text: 'an answer' });
+      onEvent({ type: 'done' });
+    });
+    document.cookie = 'XSRF-TOKEN=reset-token; path=/';
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.cookie = 'XSRF-TOKEN=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+  });
+
+  it('sends DELETE for the old conversation with the CSRF header, then starts a new id', async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { result } = renderHook(() => useChat());
+    await act(async () => {
+      await result.current.send('first question');
+    });
+    const oldId = result.current.conversationId;
+
+    act(() => {
+      result.current.reset();
+    });
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(`/api/chat/${oldId}`);
+    expect(init.method).toBe('DELETE');
+    expect(new Headers(init.headers).get('X-XSRF-TOKEN')).toBe('reset-token');
+    expect(result.current.conversationId).not.toBe(oldId);
+  });
+
+  it('ignores a 404 from DELETE: the new chat is empty and no error is shown', async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ code: 'CONVERSATION_NOT_FOUND', message: 'This conversation is no longer available. Please start a new chat.' }), {
+          status: 404,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const { result } = renderHook(() => useChat());
+    await act(async () => {
+      await result.current.send('first question');
+    });
+    const oldId = result.current.conversationId;
+
+    act(() => {
+      result.current.reset();
+    });
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(result.current.messages).toHaveLength(0);
+    expect(result.current.phase).toBe('idle');
+    expect(result.current.sessionExpired).toBe(false);
+    expect(result.current.conversationId).not.toBe(oldId);
   });
 });

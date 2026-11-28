@@ -127,7 +127,8 @@ class ChatServiceFailureTest {
         service.stream(USER_A, conversation, "first question").blockLast();
         service.stream(USER_A, conversation, "second question").blockLast();
 
-        List<String> texts = memory.get(conversation).stream().map(Message::getText).toList();
+        List<String> texts = memory.get(ChatService.memoryKeyFor(USER_A, conversation)).stream()
+                .map(Message::getText).toList();
         assertThat(texts).containsExactly("first question", "first answer");
     }
 
@@ -144,7 +145,7 @@ class ChatServiceFailureTest {
                 .assertNext(event -> assertThat(event).isInstanceOf(ChatEvent.Failed.class))
                 .verifyComplete();
 
-        assertThat(memory.get(conversation)).isEmpty();
+        assertThat(memory.get(ChatService.memoryKeyFor(USER_A, conversation))).isEmpty();
     }
 
     private static ChatResponse chunk(String text) {

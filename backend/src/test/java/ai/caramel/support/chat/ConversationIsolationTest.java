@@ -72,10 +72,11 @@ class ConversationIsolationTest {
         assertThat(sentToModelForSecond).noneMatch(text -> text.contains("alpha-question"));
         assertThat(sentToModelForSecond).noneMatch(text -> text.contains("reply-from-a"));
 
-        assertThat(chatMemory.get(second)).extracting(Message::getText)
+        assertThat(chatMemory.get(ChatService.memoryKeyFor(USER_A, second))).extracting(Message::getText)
                 .noneMatch(text -> text.contains("alpha-question") || text.contains("reply-from-a"));
         // The second conversation's own reply is recorded, so its memory is not empty.
-        assertThat(chatMemory.get(second)).extracting(Message::getText).contains("reply-from-b");
+        assertThat(chatMemory.get(ChatService.memoryKeyFor(USER_A, second))).extracting(Message::getText)
+                .contains("reply-from-b");
     }
 
     /**
@@ -90,10 +91,21 @@ class ConversationIsolationTest {
         chatService.stream(USER_A, first, "alpha-question").blockLast();
         chatService.stream(USER_A, second, "beta-question").blockLast();
 
-        assertThat(chatMemory.get(first)).extracting(Message::getText)
+        assertThat(chatMemory.get(ChatService.memoryKeyFor(USER_A, first))).extracting(Message::getText)
                 .containsExactly("alpha-question", "reply-from-a");
-        assertThat(chatMemory.get(second)).extracting(Message::getText)
+        assertThat(chatMemory.get(ChatService.memoryKeyFor(USER_A, second))).extracting(Message::getText)
                 .containsExactly("beta-question", "reply-from-b");
+    }
+
+    /**
+     * 002 User Story 4: chat memory is keyed by user and conversation. The same conversation ID
+     * under two users is two separate memories.
+     */
+    @Test
+    void memoryKeyIsScopedToTheUserAndTheConversation() {
+        assertThat(ChatService.memoryKeyFor("userA", "cid")).isEqualTo("userA:cid");
+        assertThat(ChatService.memoryKeyFor("userA", "cid"))
+                .isNotEqualTo(ChatService.memoryKeyFor("userB", "cid"));
     }
 
     private static ChatResponse chunk(String text) {

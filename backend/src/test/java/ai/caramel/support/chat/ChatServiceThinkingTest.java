@@ -94,7 +94,7 @@ class ChatServiceThinkingTest {
                 .assertNext(event -> {
                     assertThat(event).isInstanceOf(ChatEvent.Done.class);
                     // The memory write happens before Done is emitted (research R-8).
-                    List<Message> stored = memory.get(CONVERSATION);
+                    List<Message> stored = memory.get(ChatService.memoryKeyFor(USER_A, CONVERSATION));
                     assertThat(stored).hasSize(2);
                     assertThat(stored.get(0)).isInstanceOf(UserMessage.class);
                     assertThat(stored.get(0).getText()).isEqualTo("why 429?");
@@ -168,7 +168,7 @@ class ChatServiceThinkingTest {
                 .expectNext(new ChatEvent.Done())
                 .verifyComplete();
 
-        List<Message> stored = memory.get(CONVERSATION);
+        List<Message> stored = memory.get(ChatService.memoryKeyFor(USER_A, CONVERSATION));
         assertThat(stored).hasSize(2);
         assertThat(stored.get(1).getText()).isEqualTo(ANSWER);
     }
@@ -213,7 +213,7 @@ class ChatServiceThinkingTest {
                 })
                 .verifyComplete();
 
-        assertThat(memory.get(CONVERSATION)).isEmpty();
+        assertThat(memory.get(ChatService.memoryKeyFor(USER_A, CONVERSATION))).isEmpty();
     }
 
     /**
@@ -234,7 +234,7 @@ class ChatServiceThinkingTest {
                 })
                 .verifyComplete();
 
-        assertThat(memory.get(CONVERSATION)).isEmpty();
+        assertThat(memory.get(ChatService.memoryKeyFor(USER_A, CONVERSATION))).isEmpty();
     }
 
     /**
@@ -253,7 +253,7 @@ class ChatServiceThinkingTest {
                 .verify();
 
         model.tryEmitNext(response(answer(ANSWER)));
-        assertThat(memory.get(CONVERSATION)).isEmpty();
+        assertThat(memory.get(ChatService.memoryKeyFor(USER_A, CONVERSATION))).isEmpty();
     }
 
     private ChatService serviceWith(SupportProperties settings) {

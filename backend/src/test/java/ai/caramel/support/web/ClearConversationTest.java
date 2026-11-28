@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import ai.caramel.support.TestcontainersConfiguration;
+import ai.caramel.support.chat.ChatService;
 import java.util.List;
 import java.util.UUID;
 import ai.caramel.support.AuthTestSupport;
@@ -41,6 +42,7 @@ import reactor.core.publisher.Flux;
 class ClearConversationTest {
 
     private static final UUID USER_ID = UUID.fromString("22222222-2222-4222-8222-222222222222");
+    private static final UUID OTHER_USER_ID = UUID.fromString("33333333-3333-4333-8333-333333333333");
 
     @Autowired
     private MockMvc mvc;
@@ -63,20 +65,41 @@ class ClearConversationTest {
                 .andReturn();
         // Finish the stream so the turn is written to memory before the assertion.
         mvc.perform(asyncDispatch(started)).andExpect(status().isOk());
-        assertThat(chatMemory.get(conversation)).isNotEmpty();
+        assertThat(chatMemory.get(ChatService.memoryKeyFor(USER_ID.toString(), conversation))).isNotEmpty();
 
         mvc.perform(delete("/api/chat/" + conversation)
                         .with(AuthTestSupport.signedIn(USER_ID, "user@example.com")))
                 .andExpect(status().isNoContent());
 
-        assertThat(chatMemory.get(conversation)).isEmpty();
+        assertThat(chatMemory.get(ChatService.memoryKeyFor(USER_ID.toString(), conversation))).isEmpty();
     }
 
+    /** 002 User Story 4: an unknown identifier is 404 now, not 204 (contracts/chat-api-auth-changes.md). */
     @Test
-    void clearingAnUnknownConversationReturns204() throws Exception {
+    void clearingAnUnknownConversationReturns404() throws Exception {
         mvc.perform(delete("/api/chat/" + UUID.randomUUID())
                         .with(AuthTestSupport.signedIn(USER_ID, "user@example.com")))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isNotFound());
+    }
+
+    /** A conversation owned by someone else is 404 for a non-owner, and its memory is untouched. */
+    @Test
+    void clearingAnotherUsersConversationReturns404AndKeepsItsMemory() throws Exception {
+        String conversation = UUID.randomUUID().toString();
+        stubReply("owner's answer");
+        MvcResult started = mvc.perform(post("/api/chat")
+                        .with(AuthTestSupport.signedIn(USER_ID, "user@example.com"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(turn(conversation, "owner's question")))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        mvc.perform(asyncDispatch(started)).andExpect(status().isOk());
+
+        mvc.perform(delete("/api/chat/" + conversation)
+                        .with(AuthTestSupport.signedIn(OTHER_USER_ID, "other@example.com")))
+                .andExpect(status().isNotFound());
+
+        assertThat(chatMemory.get(ChatService.memoryKeyFor(USER_ID.toString(), conversation))).isNotEmpty();
     }
 
     @Test

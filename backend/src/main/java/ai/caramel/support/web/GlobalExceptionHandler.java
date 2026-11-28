@@ -3,6 +3,7 @@ package ai.caramel.support.web;
 import ai.caramel.support.chat.ChatErrorCode;
 import ai.caramel.support.chat.ChatFailureException;
 import ai.caramel.support.chat.ConversationBusyException;
+import ai.caramel.support.chat.ConversationNotFoundException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,6 +45,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConversationBusyException.class)
     ResponseEntity<ApiError> conversationBusy() {
         return error(HttpStatus.CONFLICT, ChatErrorCode.CONVERSATION_BUSY);
+    }
+
+    /** Unknown or foreign conversation: 404, never 403, so ownership cannot be probed (002 A-10). */
+    @ExceptionHandler(ConversationNotFoundException.class)
+    ResponseEntity<ApiError> conversationNotFound() {
+        return error(HttpStatus.NOT_FOUND, ChatErrorCode.CONVERSATION_NOT_FOUND);
     }
 
     /**

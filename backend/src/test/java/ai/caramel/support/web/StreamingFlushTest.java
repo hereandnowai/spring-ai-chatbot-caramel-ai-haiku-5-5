@@ -46,7 +46,11 @@ import reactor.core.publisher.Flux;
 @Import(TestcontainersConfiguration.class)
 class StreamingFlushTest {
 
-    private static final String CONVERSATION = "11111111-1111-4111-8111-111111111111";
+    /**
+     * A fresh conversation for each test. Ownership binds an ID to the first user who uses it
+     * (002 A-10), and each test signs up a new account, so a shared ID would belong to an earlier test's user.
+     */
+    private String conversation;
     private static final String PASSWORD = "correct-horse-battery-staple-42";
 
     @LocalServerPort
@@ -61,6 +65,7 @@ class StreamingFlushTest {
 
     @BeforeEach
     void stubSlowModel() {
+        conversation = UUID.randomUUID().toString();
         when(chatModel.getOptions()).thenReturn(ChatOptions.builder().build());
         when(chatModel.stream(any(Prompt.class))).thenReturn(
                 Flux.interval(Duration.ofMillis(400)).take(3).map(i -> chunk("tok" + i)));
@@ -110,7 +115,7 @@ class StreamingFlushTest {
         connection.setRequestProperty("Accept", "text/event-stream");
         connection.setRequestProperty("Cookie", session.cookieHeader());
         connection.setRequestProperty("X-XSRF-TOKEN", session.csrfToken());
-        String body = "{\"conversationId\":\"" + CONVERSATION + "\",\"message\":\"hi\"}";
+        String body = "{\"conversationId\":\"" + conversation +"\",\"message\":\"hi\"}";
         try (OutputStream out = connection.getOutputStream()) {
             out.write(body.getBytes(UTF_8));
         }
@@ -163,7 +168,7 @@ class StreamingFlushTest {
         connection.setRequestProperty("Accept", "text/event-stream");
         connection.setRequestProperty("Cookie", session.cookieHeader());
         connection.setRequestProperty("X-XSRF-TOKEN", session.csrfToken());
-        String body = "{\"conversationId\":\"" + CONVERSATION + "\",\"message\":\"again\"}";
+        String body = "{\"conversationId\":\"" + conversation +"\",\"message\":\"again\"}";
         try (OutputStream out = connection.getOutputStream()) {
             out.write(body.getBytes(UTF_8));
         }
@@ -212,7 +217,7 @@ class StreamingFlushTest {
         connection.setRequestProperty("Accept", "text/event-stream");
         connection.setRequestProperty("Cookie", session.cookieHeader());
         connection.setRequestProperty("X-XSRF-TOKEN", session.csrfToken());
-        String body = "{\"conversationId\":\"" + CONVERSATION + "\",\"message\":\"hi\"}";
+        String body = "{\"conversationId\":\"" + conversation +"\",\"message\":\"hi\"}";
         try (OutputStream out = connection.getOutputStream()) {
             out.write(body.getBytes(UTF_8));
         }
